@@ -50,6 +50,7 @@ packages = ["src/massa_br"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # permite importar studio/ nos testes, com `pytest` ou `python -m pytest`
 
 [tool.ruff]
 line-length = 120
