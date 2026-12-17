@@ -94,10 +94,10 @@ na raiz do repositório.
 
 | Aba | O que faz |
 |---|---|
-| **Roteiro guiado** | 8 casos de uso em sequência, cada um com um botão **Fazer agora** que abre a tela certa já preenchida. O progresso fica salvo no navegador |
+| **Roteiro guiado** | 9 casos de uso em sequência, cada um com um botão **Fazer agora** que abre a tela certa já preenchida. O progresso fica salvo no navegador |
 | **Gerar massa** | Escolhe cenários do catálogo (com filtro por tag), gera e inspeciona cada registro em JSON. Mostra a *impressão digital* da massa e exporta para JSON, CSV (.zip) ou SQL |
 | **Testar uma API** | Gera a massa, envia cada registro ao sistema sob teste e compara a resposta com o `resultado_esperado`. Mostra placar, cenários com falha e o registro de cada caso |
-| **Editor de cenários** | Escreve um cenário em YAML (com `herda:`), valida, gera uma prévia e testa contra a API de exemplo. Traz três modelos prontos |
+| **Editor de cenários** | Escreve um cenário em YAML (com `herda:`), valida, gera uma prévia e testa contra a API de exemplo. Traz três modelos prontos e, se houver IA configurada, cria o cenário a partir de uma descrição em português |
 | **CPF e CNPJ** | Gera e valida documentos e mostra o cálculo do dígito verificador do CNPJ alfanumérico posição por posição |
 
 ### O sistema de exemplo
@@ -127,6 +127,7 @@ O roteiro está dentro do app (primeira aba). Um resumo do que cada caso ensina:
 | 6 | O bug de borda que a produção esconde | Testar uma API | Casos de borda (18 anos recém-feitos) precisam ser fabricados; cópia de produção quase nunca os tem |
 | 7 | Seu cenário revela uma regra que falta | Editor de cenários | Teste que falha pode ser um requisito que ninguém implementou, não um bug de código |
 | 8 | Levar a massa para um banco de dados | Gerar massa | Exportar SQL e consultar `casos_teste`, `clientes`, `socios`… no SQLite ou PostgreSQL |
+| 9 | Descreva o cenário em português (opcional) | Editor de cenários | Um modelo local (Ollama) ou uma API cria o cenário; você revisa e testa |
 
 Para o caso 8, depois de baixar o `massa.sql`:
 
@@ -134,6 +135,22 @@ Para o caso 8, depois de baixar o `massa.sql`:
 sqlite3 massa.db < massa.sql
 sqlite3 massa.db "select cenario, decisao_esperada, count(*) from casos_teste group by 1, 2"
 ```
+
+## Cenários em linguagem natural (opcional)
+
+O campo **Descrever em português**, no Editor, usa um modelo de linguagem para criar o
+cenário. Configure antes de iniciar o Studio; sem configuração, o campo explica como ativar.
+
+```bash
+# local e gratuito
+ollama pull ibm/granite4:micro
+./studio/iniciar.sh
+
+# ou uma API
+MASSA_BR_IA_PROVEDOR=anthropic ANTHROPIC_API_KEY=... ./studio/iniciar.sh
+```
+
+Todas as opções estão em [docs/ia.md](../docs/ia.md).
 
 ## Testando a sua própria API
 
@@ -190,6 +207,8 @@ Tudo o que a interface faz está disponível como API REST, documentada em
 | `GET /api/documentos/gerar` | Gera CPF/CNPJ avulsos |
 | `POST /api/documentos/checar` | Valida uma lista de CPF/CNPJ |
 | `GET /api/documentos/explicar-cnpj` | Cálculo do DV posição por posição |
+| `GET /api/ia/status` | Provedor de IA configurado e se está pronto |
+| `POST /api/ia/criar` | Cria um cenário a partir de uma descrição (`descricao`) |
 | `POST /sut/abrir-conta` | A API de exemplo (`?modo=correto`, `legado_cnpj` ou `bug_maioridade`) |
 
 ## Estrutura da pasta

@@ -1,0 +1,62 @@
+# Casos para avaliar modelos na criação de cenários (python scripts/avaliar_ia.py).
+# "esperado" lista campos do PLANO que o modelo precisa acertar. Campos ausentes não são cobrados.
+- descricao: cliente pessoa física de 17 anos tentando abrir conta, deve ser recusado
+  esperado: {tipo_cliente: PF, decisao_esperada: RECUSADO, idade_max: 17}
+- descricao: 5 clientes PF com CPF suspenso na Receita; abertura recusada
+  esperado: {tipo_cliente: PF, quantidade: 5, situacao_cpf: SUSPENSA, decisao_esperada: RECUSADO}
+- descricao: CPF de titular falecido tentando abrir conta
+  esperado: {tipo_cliente: PF, situacao_cpf: TITULAR_FALECIDO, decisao_esperada: RECUSADO}
+- descricao: CPF com dígito verificador errado deve dar erro de validação
+  esperado: {tipo_cliente: PF, cpf_valido: false, decisao_esperada: ERRO_VALIDACAO}
+- descricao: pessoa exposta politicamente com renda alta vai para análise
+  esperado: {tipo_cliente: PF, pep: true, decisao_esperada: EM_ANALISE}
+- descricao: 10 jovens entre 18 e 24 anos abrindo a primeira conta, aprovados
+  esperado: {tipo_cliente: PF, quantidade: 10, idade_min: 18, idade_max: 24, decisao_esperada: APROVADO}
+- descricao: cliente com cartão de crédito acima do limite pede aumento; recusar
+  esperado: {tipo_cliente: PF, decisao_esperada: RECUSADO, produtos.0.tipo: cartao_credito, produtos.0.limite_excedido: true}
+- descricao: cliente PF com empréstimo pessoal em atraso pede novo crédito e é recusado
+  esperado: {tipo_cliente: PF, decisao_esperada: RECUSADO, produtos.0.tipo: emprestimo, produtos.0.em_atraso: true}
+- descricao: conta de pessoa física bloqueada por suspeita de fraude depois de Pix estranho
+  esperado: {tipo_cliente: PF, status_conta: BLOQUEADA, decisao_esperada: RECUSADO}
+- descricao: cliente PF com CPF pendente de regularização
+  esperado: {tipo_cliente: PF, situacao_cpf: PENDENTE_REGULARIZACAO, decisao_esperada: RECUSADO}
+- descricao: pessoa de 80 anos abrindo poupança, aprovada
+  esperado: {tipo_cliente: PF, conta: poupanca, decisao_esperada: APROVADO}
+- descricao: cliente PF que completou 18 anos hoje abre conta corrente
+  esperado: {tipo_cliente: PF, idade_min: 18, idade_max: 18, decisao_esperada: APROVADO}
+- descricao: 3 empresas com CNPJ alfanumérico em situação inapta; a abertura deve ser recusada
+  esperado: {tipo_cliente: PJ, quantidade: 3, cnpj_formato: alfanumerico, situacao_cadastral: INAPTA, decisao_esperada: RECUSADO}
+- descricao: empresa com o novo CNPJ com letras abrindo conta corrente com sucesso
+  esperado: {tipo_cliente: PJ, cnpj_formato: alfanumerico, decisao_esperada: APROVADO}
+- descricao: empresa antiga com CNPJ só de números, teste de regressão, aprovada
+  esperado: {tipo_cliente: PJ, cnpj_formato: numerico, decisao_esperada: APROVADO}
+- descricao: CNPJ alfanumérico com dígito verificador inválido deve ser barrado na validação
+  esperado: {tipo_cliente: PJ, cnpj_formato: alfanumerico, cnpj_valido: false, decisao_esperada: ERRO_VALIDACAO}
+- descricao: filial de uma empresa grande com CNPJ alfanumérico
+  esperado: {tipo_cliente: PJ, cnpj_formato: alfanumerico, filial: true, porte: DEMAIS}
+- descricao: MEI abrindo conta de pagamento, aprovado
+  esperado: {tipo_cliente: PJ, porte: MEI, conta: pagamento, decisao_esperada: APROVADO}
+- descricao: empresa baixada na Receita tentando abrir conta
+  esperado: {tipo_cliente: PJ, situacao_cadastral: BAIXADA, decisao_esperada: RECUSADO}
+- descricao: empresa ativa cujo sócio administrador tem CPF cancelado; abertura pendente
+  esperado: {tipo_cliente: PJ, socio_admin_situacao_cpf: CANCELADA, decisao_esperada: PENDENTE}
+- descricao: empresa EPP com 3 sócios e CNPJ numérico, conta aprovada
+  esperado: {tipo_cliente: PJ, porte: EPP, num_socios: 3, cnpj_formato: numerico, decisao_esperada: APROVADO}
+- descricao: empresa aberta há menos de um ano pedindo capital de giro vai para análise
+  esperado: {tipo_cliente: PJ, empresa_idade_anos: 0, decisao_esperada: EM_ANALISE, produtos.0.tipo: emprestimo, produtos.0.solicitado: true}
+- descricao: MEI com CNPJ alfanumérico e empréstimo em atraso pedindo novo crédito
+  esperado: {tipo_cliente: PJ, porte: MEI, cnpj_formato: alfanumerico, decisao_esperada: RECUSADO, produtos.0.em_atraso: true}
+- descricao: empresa com cartão corporativo estourado
+  esperado: {tipo_cliente: PJ, decisao_esperada: RECUSADO, produtos.0.tipo: cartao_credito, produtos.0.limite_excedido: true}
+- descricao: empresa suspensa com CNPJ de qualquer formato
+  esperado: {tipo_cliente: PJ, cnpj_formato: qualquer, situacao_cadastral: SUSPENSA, decisao_esperada: RECUSADO}
+- descricao: 20 empresas ME com CNPJ alfanumérico e chave Pix CNPJ cadastrada, aprovadas
+  esperado: {tipo_cliente: PJ, quantidade: 20, porte: ME, cnpj_formato: alfanumerico, decisao_esperada: APROVADO, produtos.0.tipo: chave_pix}
+- descricao: conta PJ bloqueada após tentativa de fraude pelo internet banking
+  esperado: {tipo_cliente: PJ, status_conta: BLOQUEADA, decisao_esperada: RECUSADO}
+- descricao: empresa com CNPJ nulo na Receita
+  esperado: {tipo_cliente: PJ, situacao_cadastral: NULA, decisao_esperada: RECUSADO}
+- descricao: pessoa física com investimento em CDB e conta corrente, aprovada
+  esperado: {tipo_cliente: PF, decisao_esperada: APROVADO, produtos.0.tipo: investimento}
+- descricao: cliente PF menor de idade com CPF inválido
+  esperado: {tipo_cliente: PF, cpf_valido: false, decisao_esperada: ERRO_VALIDACAO}

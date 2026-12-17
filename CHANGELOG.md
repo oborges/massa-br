@@ -3,6 +3,21 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+- **Cenários em linguagem natural (opcional):** `massa-br criar "descrição"` e campo
+  "Descrever em português" no Studio. Provedores Ollama (local, padrão `ibm/granite4:micro`),
+  Anthropic e APIs compatíveis com OpenAI, sem dependências extras. O modelo preenche um plano
+  restrito por schema; o massa-br converte, valida e pede correção quando necessário.
+- `scripts/avaliar_ia.py` com 30 casos para medir modelos.
+- JSON Schema dos cenários (`schema/cenario.schema.json` e `massa-br schema`) para
+  autocomplete e validação em editores.
+- Roteiro guiado do Studio: caso 9, cenário em linguagem natural.
+
+### Alterado
+- O CI cancela execuções antigas da mesma branch.
+
 ## [0.1.0] - 2026-12-17
 
 ### Adicionado
