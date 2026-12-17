@@ -1,0 +1,11 @@
+id: pf-limite-cartao-excedido
+nome: Cliente PF com limite do cartão de crédito excedido
+tags: [pf, cartao, limite, excecao]
+herda: pf-abertura-conta-sucesso
+produtos:
+  - tipo: cartao_credito
+    limite: {min: 1000, max: 5000}
+    utilizado: {min: 5100, max: 7000}
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: LIMITE_EXCEDIDO

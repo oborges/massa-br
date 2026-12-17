@@ -1,0 +1,22 @@
+name: Reportar problema
+description: Algo não funcionou como esperado
+labels: [bug]
+body:
+  - type: textarea
+    id: comando
+    attributes:
+      label: Comando ou código
+      description: Inclua --seed e --data-referencia para que o problema seja reproduzível.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que aconteceu e o que você esperava
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão (massa-br --version) e Python

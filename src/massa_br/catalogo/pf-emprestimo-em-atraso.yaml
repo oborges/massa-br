@@ -1,0 +1,13 @@
+id: pf-emprestimo-em-atraso
+nome: Cliente PF com empréstimo em atraso pede novo crédito
+tags: [pf, credito, inadimplencia, excecao]
+herda: pf-abertura-conta-sucesso
+produtos:
+  - tipo: emprestimo
+    modalidade: PESSOAL
+    parcelas: 24
+    parcelas_pagas: {min: 3, max: 10}
+    parcelas_em_atraso: {min: 1, max: 3}
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: INADIMPLENCIA

@@ -1,0 +1,17 @@
+id: pf-abertura-conta-sucesso
+nome: Pessoa física maior de idade com CPF regular abre conta corrente
+descricao: >
+  Caminho feliz da abertura de conta PF. Base para os demais cenários PF.
+tags: [pf, abertura-conta, sucesso]
+cliente:
+  tipo: PF
+  idade: {min: 18, max: 75}
+  situacao_cpf: REGULAR
+  renda_mensal: {min: 2000, max: 20000, casas: 2}
+conta:
+  tipo: corrente
+  status: ATIVA
+produtos:
+  - tipo: chave_pix
+resultado_esperado:
+  decisao: APROVADO

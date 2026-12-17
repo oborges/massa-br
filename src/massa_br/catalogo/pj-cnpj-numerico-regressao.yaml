@@ -1,0 +1,11 @@
+id: pj-cnpj-numerico-regressao
+nome: Empresa com CNPJ numérico tradicional (regressão)
+descricao: >
+  Os CNPJs numéricos continuam válidos indefinidamente. Garante que a adaptação ao formato
+  alfanumérico não quebrou o fluxo antigo.
+tags: [pj, abertura-conta, cnpj-numerico, regressao, sucesso]
+herda: pj-cnpj-alfanumerico-sucesso
+cliente:
+  cnpj: numerico
+resultado_esperado:
+  decisao: APROVADO

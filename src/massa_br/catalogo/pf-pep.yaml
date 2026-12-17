@@ -1,0 +1,14 @@
+id: pf-pep
+nome: Pessoa exposta politicamente (PEP)
+descricao: >
+  PEP exige diligência reforçada (PLD/FT). A conta não é recusada, mas vai para análise.
+tags: [pf, abertura-conta, compliance, pld]
+herda: pf-abertura-conta-sucesso
+cliente:
+  pep: true
+  renda_mensal: {min: 15000, max: 60000, casas: 2}
+conta:
+  status: PENDENTE_ANALISE
+resultado_esperado:
+  decisao: EM_ANALISE
+  motivo: DILIGENCIA_REFORCADA_PEP

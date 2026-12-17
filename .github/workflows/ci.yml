@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q
+      - name: Validar catálogo e exemplos
+        run: massa-br validar src/massa_br/catalogo/*.yaml exemplos/*.yaml
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          tag: cnpj-alfanumerico
+          quantidade: "5"
+          formato: sql
+          saida: massa/massa.sql
+      - run: grep -q "INSERT INTO clientes" massa/massa.sql
+
+  studio:
+    name: Studio (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar, subir e testar o Studio
+        run: python studio/iniciar.py --verificar --sem-navegador
+
+  studio-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f studio/Dockerfile -t massa-br-studio .
+      - run: docker run -d --name studio -p 8765:8765 massa-br-studio
+      - name: Esperar e chamar a API
+        run: |
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8765/api/info && break; sleep 1; done
+          curl -sf -X POST http://127.0.0.1:8765/api/testes/executar \
+            -H 'Content-Type: application/json' -d '{"todos": true, "quantidade": 2}' | grep -q '"falhou":0'

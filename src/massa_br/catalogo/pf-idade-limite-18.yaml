@@ -1,0 +1,9 @@
+id: pf-idade-limite-18
+nome: Cliente que completou 18 anos (limite inferior)
+descricao: Caso de borda para regras de maioridade baseadas em data de nascimento.
+tags: [pf, abertura-conta, borda, sucesso]
+herda: pf-abertura-conta-sucesso
+cliente:
+  idade: 18
+resultado_esperado:
+  decisao: APROVADO

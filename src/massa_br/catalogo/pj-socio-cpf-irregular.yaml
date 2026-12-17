@@ -1,0 +1,16 @@
+id: pj-socio-cpf-irregular
+nome: Empresa regular com sócio administrador de CPF irregular
+descricao: >
+  A empresa está ATIVA, mas o sócio administrador tem CPF suspenso. Exige regularização
+  do quadro societário antes da abertura.
+tags: [pj, abertura-conta, cnpj-alfanumerico, socios, excecao]
+herda: pj-cnpj-alfanumerico-sucesso
+cliente:
+  socios:
+    - {situacao_cpf: SUSPENSA, administrador: true, participacao_percentual: 60}
+    - {situacao_cpf: REGULAR, administrador: false, participacao_percentual: 40}
+conta:
+  status: PENDENTE_DOCUMENTACAO
+resultado_esperado:
+  decisao: PENDENTE
+  motivo: SOCIO_CPF_IRREGULAR

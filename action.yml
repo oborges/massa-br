@@ -1,0 +1,74 @@
+name: "massa-br: gerar massa de teste"
+description: "Gera massa de teste sintética (CPF, CNPJ alfanumérico, contas) a partir de cenários YAML."
+author: "Olavo Borges"
+branding:
+  icon: database
+  color: green
+
+inputs:
+  cenarios:
+    description: "Ids do catálogo ou caminhos de .yaml, separados por espaço"
+    required: false
+    default: ""
+  tag:
+    description: "Gera todos os cenários do catálogo com esta tag"
+    required: false
+    default: ""
+  diretorio:
+    description: "Diretório com cenários próprios do seu repositório"
+    required: false
+    default: ""
+  quantidade:
+    description: "Registros por cenário"
+    required: false
+    default: ""
+  seed:
+    description: "Semente para massa reproduzível"
+    required: false
+    default: "42"
+  formato:
+    description: "json, jsonl, csv ou sql"
+    required: false
+    default: "json"
+  saida:
+    description: "Arquivo (ou diretório, para csv) de saída"
+    required: false
+    default: "massa/massa.json"
+  python-version:
+    description: "Versão do Python"
+    required: false
+    default: "3.12"
+
+outputs:
+  saida:
+    description: "Caminho da massa gerada"
+    value: ${{ inputs.saida }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Instalar massa-br
+      shell: bash
+      run: python -m pip install --quiet "${{ github.action_path }}"
+    - name: Gerar massa
+      shell: bash
+      env:
+        CENARIOS: ${{ inputs.cenarios }}
+        TAG: ${{ inputs.tag }}
+        DIRETORIO: ${{ inputs.diretorio }}
+        QUANTIDADE: ${{ inputs.quantidade }}
+        SEED: ${{ inputs.seed }}
+        FORMATO: ${{ inputs.formato }}
+        SAIDA: ${{ inputs.saida }}
+      run: |
+        args=(gerar --formato "$FORMATO" --saida "$SAIDA")
+        [ -n "$TAG" ] && args+=(--tag "$TAG")
+        [ -n "$DIRETORIO" ] && args+=(--diretorio "$DIRETORIO")
+        [ -n "$QUANTIDADE" ] && args+=(--quantidade "$QUANTIDADE")
+        [ -n "$SEED" ] && args+=(--seed "$SEED")
+        # shellcheck disable=SC2206
+        [ -n "$CENARIOS" ] && args+=($CENARIOS)
+        massa-br "${args[@]}"

@@ -1,0 +1,12 @@
+id: pj-situacao-inapta
+nome: Empresa com situação cadastral inapta, suspensa ou baixada
+tags: [pj, abertura-conta, excecao, receita-federal]
+herda: pj-cnpj-alfanumerico-sucesso
+cliente:
+  cnpj: qualquer
+  situacao_cadastral: [INAPTA, SUSPENSA, BAIXADA]
+conta: false
+produtos: []
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: CNPJ_IRREGULAR

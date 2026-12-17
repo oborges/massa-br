@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>massa-br Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b6e4f'/%3E%3Ctext x='16' y='22' font-size='16' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'%3EmB%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#16181d; --muted:#5d6472; --line:#e3e6eb;
+    --brand:#0b6e4f; --brand-2:#e8f4ef; --accent:#1f4fd1; --ok:#127a3e; --ok-bg:#e6f5ec;
+    --bad:#b42318; --bad-bg:#fdecea; --warn:#9a6700; --warn-bg:#fff6dd; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#10261f;color:#fff;padding:14px 28px;display:flex;align-items:center;gap:16px}
+  header h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
+  header h1 span{color:#7fd8b3}
+  header .meta{margin-left:auto;font-size:12px;color:#b9cfc6;display:flex;gap:14px;align-items:center}
+  header a{color:#b9cfc6}
+  nav{background:#fff;border-bottom:1px solid var(--line);padding:0 20px;display:flex;gap:2px;position:sticky;top:0;z-index:5}
+  nav button{border:0;background:none;padding:13px 16px;font:inherit;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+  nav button.ativo{color:var(--brand);border-bottom-color:var(--brand);font-weight:600}
+  nav button:hover{color:var(--ink)}
+  main{max-width:1240px;margin:0 auto;padding:24px 28px 60px}
+  .aba{display:none}.aba.ativa{display:block}
+  h2{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .grid{display:grid;gap:18px}
+  .g2{grid-template-columns:340px 1fr}
+  @media (max-width:900px){.g2{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.4px}
+  input,select,textarea{width:100%;padding:8px 10px;border:1px solid #cfd4dc;border-radius:7px;font:inherit;background:#fff;color:var(--ink)}
+  textarea{font-family:var(--mono);font-size:12.5px}
+  input:focus,select:focus,textarea:focus{outline:2px solid #9fd6c0;border-color:var(--brand)}
+  .linha{display:flex;gap:10px}.linha>*{flex:1}
+  button.b{border:1px solid var(--brand);background:var(--brand);color:#fff;padding:9px 14px;border-radius:7px;font:inherit;font-weight:600;cursor:pointer}
+  button.b:hover{filter:brightness(1.08)}
+  button.s{background:#fff;color:var(--brand)}
+  button.s:hover{background:var(--brand-2)}
+  button:disabled{opacity:.5;cursor:default}
+  .acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--muted)}
+  .chip.on{background:var(--brand-2);border-color:#9fd6c0;color:var(--brand);font-weight:600}
+  .lista{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+  .lista label.item{display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink);margin:0;padding:7px 10px;border-bottom:1px solid #f0f1f4;cursor:pointer;font-size:13px}
+  .lista label.item:hover{background:#fafbfc}
+  .lista input{width:auto;margin-top:3px}
+  .lista small{color:var(--muted);display:block;font-size:11.5px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);background:#fafbfc;position:sticky;top:0}
+  td{padding:8px 10px;border-bottom:1px solid #f0f1f4;vertical-align:top}
+  tr.clicavel{cursor:pointer}tr.clicavel:hover td{background:#f7fbf9}
+  tr.sel td{background:#eef7f3}
+  .tabela{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .mono{font-family:var(--mono);font-size:12.5px}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:5px;font-weight:600;white-space:nowrap}
+  .APROVADO{background:var(--ok-bg);color:var(--ok)}
+  .RECUSADO{background:var(--bad-bg);color:var(--bad)}
+  .PENDENTE,.EM_ANALISE{background:var(--warn-bg);color:var(--warn)}
+  .ERRO_VALIDACAO{background:#ede9fe;color:#5b21b6}
+  .neutro{background:#eef0f3;color:var(--muted)}
+  .ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+  pre.json{background:#0f1720;color:#d7e0ea;border-radius:8px;padding:14px;overflow:auto;max-height:520px;font:12px/1.5 var(--mono);margin:0}
+  .k{color:#7fd8b3}.s{color:#f3c98b}.n{color:#9ab8ff}.bo{color:#f59fb0}.nu{color:#8a96a6}
+  .placar{display:flex;gap:14px;margin:4px 0 14px;flex-wrap:wrap}
+  .placar div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:120px}
+  .placar b{display:block;font-size:24px}
+  .placar small{color:var(--muted)}
+  .barra{height:8px;border-radius:99px;background:var(--bad-bg);overflow:hidden;margin:2px 0 14px}
+  .barra i{display:block;height:100%;background:var(--ok)}
+  .aviso{background:var(--warn-bg);border:1px solid #f1d58a;color:#5c4300;border-radius:8px;padding:10px 12px;font-size:13px}
+  .info{background:#eef3ff;border:1px solid #cdd9fb;color:#1e3a8a;border-radius:8px;padding:10px 12px;font-size:13px}
+  .erro{background:var(--bad-bg);border:1px solid #f5c2bd;color:var(--bad);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap}
+  .vazio{color:var(--muted);text-align:center;padding:40px 10px}
+  /* roteiro */
+  .progresso{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  .progresso .barra{flex:1;margin:0;background:#e5e8ec}
+  .casos{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+  .caso{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column}
+  .caso.feito{border-color:#9fd6c0;background:linear-gradient(#fff,#f6fbf9)}
+  .caso .topo{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .caso .num{width:28px;height:28px;border-radius:50%;background:var(--brand-2);color:var(--brand);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+  .caso.feito .num{background:var(--brand);color:#fff}
+  .caso h3{font-size:15px;margin:0}
+  .caso .onde{font-size:11.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
+  .caso p{margin:4px 0 8px;color:#333b48}
+  .caso ol{margin:0 0 10px;padding-left:20px;color:#333b48}
+  .caso li{margin:3px 0}
+  .caso .obs{background:#f7f8fa;border-left:3px solid var(--brand);padding:8px 10px;border-radius:0 6px 6px 0;font-size:13px;margin-top:auto}
+  .caso .rod{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .caso .rod label{display:flex;align-items:center;gap:6px;margin:0 0 0 auto;text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted);cursor:pointer}
+  .caso .rod input{width:auto}
+  code{font-family:var(--mono);font-size:12px;background:#eef0f3;padding:1px 5px;border-radius:4px}
+  .calc td,.calc th{text-align:center;padding:5px 6px}
+  .calc td:first-child,.calc th:first-child{text-align:left}
+  .destaque{animation:pisca 1.4s ease 2}
+  @keyframes pisca{50%{box-shadow:0 0 0 4px #9fd6c0}}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid #cfe9de;border-top-color:var(--brand);border-radius:50%;animation:gira .7s linear infinite;vertical-align:-2px}
+  @keyframes gira{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>massa-br <span>Studio</span></h1>
+  <div class="meta"><span id="info">carregando…</span><a href="/docs" target="_blank">API (Swagger)</a></div>
+</header>
+<nav>
+  <button data-aba="roteiro" class="ativo">Roteiro guiado</button>
+  <button data-aba="gerar">Gerar massa</button>
+  <button data-aba="testar">Testar uma API</button>
+  <button data-aba="editor">Editor de cenários</button>
+  <button data-aba="docs">CPF e CNPJ</button>
+</nav>
+
+<main>
+<!-- ============================================================ ROTEIRO -->
+<section class="aba ativa" id="aba-roteiro">
+  <h2>Roteiro guiado</h2>
+  <p class="sub">Oito casos de uso, do mais simples ao mais completo. Cada botão <b>“Fazer agora”</b> abre a tela certa com tudo preenchido; você só executa e observa.</p>
+  <div class="progresso"><b id="prog-txt">0 de 8</b><div class="barra"><i id="prog-bar" style="width:0"></i></div></div>
+  <div class="casos" id="casos"></div>
+</section>
+
+<!-- ============================================================ GERAR -->
+<section class="aba" id="aba-gerar">
+  <h2>Gerar massa</h2>
+  <p class="sub">Escolha cenários do catálogo, gere e inspecione os registros. Clique numa linha para ver o registro completo.</p>
+  <div class="grid g2">
+    <div class="card">
+      <label>Filtrar por tag</label>
+      <div class="chips" id="g-tags"></div>
+      <div class="lista" id="g-lista"></div>
+      <div class="acoes" style="margin-top:8px">
+        <button class="b s" onclick="marcarTodos(true)">Marcar visíveis</button>
+        <button class="b s" onclick="marcarTodos(false)">Limpar</button>
+      </div>
+      <div class="linha">
+        <div><label>Qtd. por cenário</label><input id="g-qtd" type="number" min="1" max="500" value="3"></div>
+        <div><label>Semente (seed)</label><input id="g-seed" type="number" value="42"></div>
+      </div>
+      <label>Data de referência (“hoje”)</label><input id="g-data" type="date">
+      <div class="acoes">
+        <button class="b" id="g-btn" onclick="gerarMassa()">Gerar</button>
+      </div>
+      <label>Exportar</label>
+      <div class="acoes" style="margin-top:4px">
+        <button class="b s" onclick="exportar('json')">JSON</button>
+        <button class="b s" onclick="exportar('csv')">CSV (.zip)</button>
+        <button class="b s" onclick="exportar('sql')">SQL</button>
+      </div>
+    </div>
+    <div>
+      <div id="g-resumo"></div>
+      <div class="tabela" id="g-tabela"><div class="vazio">Escolha um ou mais cenários e clique em <b>Gerar</b>.</div></div>
+      <div id="g-detalhe" style="margin-top:14px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ TESTAR -->
+<section class="aba" id="aba-testar">
+  <h2>Testar uma API</h2>
+  <p class="sub">Gera a massa de cada cenário, envia cada registro ao sistema sob teste e compara a resposta com o <code>resultado_esperado</code>.</p>
+  <div class="grid g2">
+    <div class="card">
+      <label>Sistema sob teste</label>
+      <select id="t-alvo" onchange="alvoMudou()">
+        <option value="correto">API de exemplo · versão correta</option>
+        <option value="legado_cnpj">API de exemplo · legado (só CNPJ numérico)</option>
+        <option value="bug_maioridade">API de exemplo · bug de maioridade</option>
+        <option value="externa">Minha própria API (URL)…</option>
+      </select>
+      <div id="t-url-box" style="display:none">
+        <label>URL (recebe POST com o registro)</label>
+        <input id="t-url" placeholder="http://localhost:8080/contas/avaliar">
+        <p style="font-size:12px;color:var(--muted);margin:6px 0 0">A API deve responder JSON com <code>decisao</code> e <code>motivo</code>.</p>
+      </div>
+      <label>Cenários</label>
+      <select id="t-escopo" onchange="escopoMudou()">
+        <option value="todos">Catálogo inteiro (18)</option>
+        <option value="tag">Por tag…</option>
+        <option value="editor">Cenário do editor</option>
+      </select>
+      <div id="t-tag-box" style="display:none"><label>Tag</label><select id="t-tag"></select></div>
+      <div class="linha">
+        <div><label>Registros por cenário</label><input id="t-qtd" type="number" min="1" max="200" value="5"></div>
+        <div><label>Semente</label><input id="t-seed" type="number" value="42"></div>
+      </div>
+      <div class="acoes"><button class="b" id="t-btn" onclick="executarTestes()">Executar testes</button></div>
+      <div id="t-explica" style="margin-top:14px"></div>
+    </div>
+    <div>
+      <div id="t-resumo"></div>
+      <div class="acoes" id="t-filtros" style="display:none;margin:0 0 10px">
+        <span class="chip on" data-f="todos" onclick="filtrarTestes('todos')">Todos</span>
+        <span class="chip" data-f="falhas" onclick="filtrarTestes('falhas')">Só falhas</span>
+      </div>
+      <div class="tabela" id="t-tabela"><div class="vazio">Escolha o sistema sob teste e clique em <b>Executar testes</b>.</div></div>
+      <div id="t-detalhe" style="margin-top:14px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ EDITOR -->
+<section class="aba" id="aba-editor">
+  <h2>Editor de cenários</h2>
+  <p class="sub">Escreva um cenário em YAML. Use <code>herda:</code> para partir de um cenário do catálogo e mudar só o que precisa.</p>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card">
+      <label>Modelo</label>
+      <select id="e-modelo" onchange="carregarModelo()">
+        <option value="gap">PF sem renda pede cartão (revela uma regra que falta)</option>
+        <option value="heranca">PJ alfanumérico com cartão excedido (herança)</option>
+        <option value="zero">Cenário completo do zero</option>
+      </select>
+      <label>YAML</label>
+      <textarea id="e-yaml" rows="22" spellcheck="false"></textarea>
+      <div class="acoes">
+        <button class="b s" onclick="validarYaml()">Validar</button>
+        <button class="b s" onclick="gerarDoEditor()">Gerar prévia</button>
+        <button class="b" onclick="testarDoEditor()">Testar contra a API de exemplo</button>
+      </div>
+    </div>
+    <div id="e-saida"><div class="card vazio">Valide, gere ou teste o cenário para ver o resultado aqui.</div></div>
+  </div>
+</section>
+
+<!-- ============================================================ DOCUMENTOS -->
+<section class="aba" id="aba-docs">
+  <h2>CPF e CNPJ</h2>
+  <p class="sub">Gere documentos avulsos, valide uma lista e veja o cálculo do dígito verificador do CNPJ alfanumérico passo a passo.</p>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card">
+      <h3 style="margin:0">Gerar</h3>
+      <div class="linha">
+        <div><label>Tipo</label>
+          <select id="d-tipo"><option value="cnpj">CNPJ alfanumérico</option><option value="cnpjn">CNPJ numérico</option><option value="cpf">CPF</option></select></div>
+        <div><label>Quantidade</label><input id="d-qtd" type="number" value="5" min="1" max="100"></div>
+      </div>
+      <div class="acoes">
+        <label style="display:flex;gap:6px;align-items:center;margin:0;text-transform:none"><input type="checkbox" id="d-filial" style="width:auto">Filial (ordem ≠ 0001)</label>
+        <label style="display:flex;gap:6px;align-items:center;margin:0;text-transform:none"><input type="checkbox" id="d-invalido" style="width:auto">Com DV errado</label>
+      </div>
+      <div class="acoes"><button class="b" onclick="gerarDocs()">Gerar</button></div>
+      <div id="d-gerados" style="margin-top:12px"></div>
+      <h3 style="margin:22px 0 0">Validar uma lista</h3>
+      <label>Um por linha</label>
+      <textarea id="d-lista" rows="5">12.ABC.345/01DE-35
+12.ABC.345/01DE-36
+11.222.333/0001-81
+529.982.247-25</textarea>
+      <div class="acoes"><button class="b s" onclick="checarDocs()">Validar</button></div>
+      <div id="d-checados" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0">Entenda o cálculo do CNPJ</h3>
+      <p style="color:var(--muted);margin:4px 0 0">Cada caractere vale o código ASCII menos 48: dígitos valem eles mesmos, <code>A</code>=17, <code>B</code>=18 … <code>Z</code>=42. Depois é o módulo 11 de sempre.</p>
+      <label>CNPJ (12 ou 14 posições)</label>
+      <div class="linha"><input id="d-explicar" value="12.ABC.345/01DE-35"><button class="b" style="flex:none" onclick="explicarCnpj()">Calcular</button></div>
+      <div id="d-calculo" style="margin-top:12px"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+// ------------------------------------------------------------------ util
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tag = (d) => d ? `<span class="tag ${esc(d)}">${esc(d)}</span>` : `<span class="tag neutro">—</span>`;
+let INFO = {}, CENARIOS = [], TAG_ATIVA = null, MASSA = [], TESTES = null, FILTRO = "todos";
+
+async function api(url, corpo) {
+  const r = await fetch(url, corpo === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(corpo)});
+  const tipo = r.headers.get("content-type") || "";
+  const dados = tipo.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(typeof dados === "string" ? dados : (dados.detail ? (typeof dados.detail === "string" ? dados.detail : JSON.stringify(dados.detail, null, 1)) : JSON.stringify(dados)));
+  return dados;
+}
+function jsonBonito(obj) {
+  return esc(JSON.stringify(obj, null, 2)).replace(/(&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g, (m, str, colon, bool) => {
+    if (str) return colon ? `<span class="k">${str}</span>${colon}` : `<span class="s">${str}</span>`;
+    if (bool) return `<span class="bo">${m}</span>`;
+    if (m === "null") return `<span class="nu">${m}</span>`;
+    return `<span class="n">${m}</span>`;
+  });
+}
+function mostrarAba(id) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("ativo", b.dataset.aba === id));
+  document.querySelectorAll(".aba").forEach(a => a.classList.toggle("ativa", a.id === "aba-" + id));
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => mostrarAba(b.dataset.aba));
+function destacar(sel) { const el = $(sel); if (!el) return; el.classList.remove("destaque"); void el.offsetWidth; el.classList.add("destaque"); }
+function carregando(el, txt="Processando…") { $(el).innerHTML = `<div class="vazio"><span class="spin"></span> ${txt}</div>`; }
+function erro(el, e) { $(el).innerHTML = `<div class="erro">${esc(e.message || e)}</div>`; }
+
+// --------------------------------------------------------------- início
+async function iniciar() {
+  INFO = await api("/api/info");
+  $("#info").textContent = `v${INFO.versao} · ${INFO.cenarios} cenários · hoje ${INFO.hoje}`;
+  $("#g-data").value = INFO.hoje;
+  CENARIOS = await api("/api/cenarios");
+  const tags = [...new Set(CENARIOS.flatMap(c => c.tags))].sort();
+  $("#g-tags").innerHTML = tags.map(t => `<span class="chip" data-tag="${t}" onclick="filtrarTag('${t}')">${t}</span>`).join("");
+  $("#t-tag").innerHTML = tags.map(t => `<option>${t}</option>`).join("");
+  desenharLista();
+  carregarModelo();
+  desenharRoteiro();
+  alvoMudou();
+}
+
+// ---------------------------------------------------------------- GERAR
+function desenharLista() {
+  const marcados = new Set([...document.querySelectorAll("#g-lista input:checked")].map(i => i.value));
+  const vis = CENARIOS.filter(c => !TAG_ATIVA || c.tags.includes(TAG_ATIVA));
+  $("#g-lista").innerHTML = vis.map(c => `
+    <label class="item"><input type="checkbox" value="${c.id}" ${marcados.has(c.id) ? "checked" : ""}>
+      <span><span class="mono">${c.id}</span> ${tag(c.decisao)}<small>${esc(c.nome)}</small></span></label>`).join("");
+}
+function filtrarTag(t) {
+  TAG_ATIVA = TAG_ATIVA === t ? null : t;
+  document.querySelectorAll("#g-tags .chip").forEach(c => c.classList.toggle("on", c.dataset.tag === TAG_ATIVA));
+  desenharLista();
+}
+function marcarTodos(v) { document.querySelectorAll("#g-lista input").forEach(i => i.checked = v); }
+function selecionarCenarios(ids) {
+  TAG_ATIVA = null; document.querySelectorAll("#g-tags .chip").forEach(c => c.classList.remove("on"));
+  desenharLista();
+  document.querySelectorAll("#g-lista input").forEach(i => i.checked = ids.includes(i.value));
+}
+function pedidoGerar() {
+  const cenarios = [...document.querySelectorAll("#g-lista input:checked")].map(i => i.value);
+  const seed = $("#g-seed").value;
+  return {cenarios, quantidade: +$("#g-qtd").value || 1, seed: seed === "" ? null : +seed, data_referencia: $("#g-data").value || null};
+}
+async function gerarMassa() {
+  const p = pedidoGerar();
+  if (!p.cenarios.length) return erro("#g-tabela", "Marque ao menos um cenário na lista.");
+  carregando("#g-tabela", "Gerando massa…"); $("#g-detalhe").innerHTML = "";
+  try {
+    const r = await api("/api/gerar", p);
+    MASSA = r.registros;
+    $("#g-resumo").innerHTML = `<div class="placar">
+      <div><small>Registros</small><b>${r.total}</b></div>
+      <div><small>Cenários</small><b>${new Set(MASSA.map(x => x.cenario)).size}</b></div>
+      <div><small>Impressão digital da massa</small><b class="mono" style="font-size:17px" id="g-hash">${r.impressao_digital}</b></div></div>`;
+    $("#g-tabela").innerHTML = `<table><thead><tr><th>Cenário</th><th>Cliente</th><th>Documento</th><th>Conta</th><th>Produtos</th><th>Esperado</th></tr></thead><tbody>
+      ${MASSA.map((x, i) => {
+        const c = x.cliente;
+        return `<tr class="clicavel" onclick="detalheMassa(${i}, this)">
+          <td class="mono">${esc(x.cenario)}</td>
+          <td>${esc(c.tipo === "PJ" ? c.razao_social : c.nome)}<br><small style="color:var(--muted)">${c.tipo}${c.tipo === "PF" ? " · " + c.idade + " anos · CPF " + esc(c.situacao_cpf) : " · " + esc(c.porte) + " · " + esc(c.situacao_cadastral) + " · " + c.socios.length + " sócio(s)"}</small></td>
+          <td class="mono">${esc(c.cnpj_formatado || c.cpf_formatado)}</td>
+          <td>${x.conta ? esc(x.conta.tipo) + "<br><small>" + esc(x.conta.status) + "</small>" : "<small>sem conta</small>"}</td>
+          <td><small>${x.produtos.map(p => esc(p.tipo)).join("<br>") || "—"}</small></td>
+          <td>${tag(x.resultado_esperado?.decisao)}<br><small>${esc(x.resultado_esperado?.motivo || "")}</small></td></tr>`;
+      }).join("")}</tbody></table>`;
+    detalheMassa(0, document.querySelector("#g-tabela tbody tr"));
+  } catch (e) { erro("#g-tabela", e); }
+}
+function detalheMassa(i, tr) {
+  document.querySelectorAll("#g-tabela tr.sel").forEach(t => t.classList.remove("sel"));
+  tr?.classList.add("sel");
+  $("#g-detalhe").innerHTML = `<pre class="json">${jsonBonito(MASSA[i])}</pre>`;
+}
+async function exportar(formato) {
+  const p = {...pedidoGerar(), formato};
+  if (!p.cenarios.length) return erro("#g-tabela", "Marque ao menos um cenário para exportar.");
+  try {
+    const r = await fetch("/api/exportar", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(p)});
+    if (!r.ok) throw new Error(await r.text());
+    const blob = await r.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = {json:"massa.json", sql:"massa.sql", csv:"massa-csv.zip"}[formato];
+    a.click(); URL.revokeObjectURL(a.href);
+  } catch (e) { erro("#g-tabela", e); }
+}
+
+// --------------------------------------------------------------- TESTAR
+const EXPLICA = {
+  correto: `<div class="info">Implementa as regras do catálogo. Espere <b>100% verde</b>.</div>`,
+  legado_cnpj: `<div class="aviso">Simula um sistema que ainda valida CNPJ com a regra antiga (<code>^\\d{14}$</code>). Ele nunca viu um CNPJ com letra. Repare <b>quais cenários</b> falham.</div>`,
+  bug_maioridade: `<div class="aviso">Simula um erro clássico de borda: <code>idade &gt; 18</code> em vez de <code>idade &gt;= 18</code>. Veja se a massa pega.</div>`,
+  externa: `<div class="info">Cada registro é enviado com <code>POST</code> para a sua URL, a partir do servidor do Studio (sem problema de CORS).</div>`,
+};
+function alvoMudou() {
+  const v = $("#t-alvo").value;
+  $("#t-url-box").style.display = v === "externa" ? "block" : "none";
+  $("#t-explica").innerHTML = EXPLICA[v];
+}
+function escopoMudou() { $("#t-tag-box").style.display = $("#t-escopo").value === "tag" ? "block" : "none"; }
+async function executarTestes() {
+  const alvo = $("#t-alvo").value, escopo = $("#t-escopo").value, seed = $("#t-seed").value;
+  const p = {quantidade: +$("#t-qtd").value || 1, seed: seed === "" ? null : +seed, modo: alvo === "externa" ? "correto" : alvo};
+  if (alvo === "externa") { p.url_alvo = $("#t-url").value.trim(); if (!p.url_alvo) return erro("#t-tabela", "Informe a URL da sua API."); }
+  if (escopo === "todos") p.todos = true;
+  else if (escopo === "tag") p.cenarios = CENARIOS.filter(c => c.tags.includes($("#t-tag").value)).map(c => c.id);
+  else p.yaml = $("#e-yaml").value;
+  $("#t-btn").disabled = true; carregando("#t-tabela", "Gerando massa e chamando a API…"); $("#t-detalhe").innerHTML = ""; $("#t-resumo").innerHTML = "";
+  try { TESTES = await api("/api/testes/executar", p); desenharTestes(); }
+  catch (e) { erro("#t-tabela", e); }
+  finally { $("#t-btn").disabled = false; }
+}
+function desenharTestes() {
+  const r = TESTES, pct = r.total ? Math.round(100 * r.passou / r.total) : 0;
+  const falhosPorCenario = {};
+  r.resultados.forEach(x => { if (!x.passou) falhosPorCenario[x.cenario] = (falhosPorCenario[x.cenario] || 0) + 1; });
+  const nomesFalhos = Object.keys(falhosPorCenario);
+  $("#t-resumo").innerHTML = `<div class="placar">
+      <div><small>Casos</small><b>${r.total}</b></div>
+      <div><small>Passaram</small><b class="ok">${r.passou}</b></div>
+      <div><small>Falharam</small><b class="${r.falhou ? "bad" : ""}">${r.falhou}</b></div>
+      <div><small>Duração</small><b>${r.duracao_ms} ms</b></div></div>
+    <div class="barra"><i style="width:${pct}%"></i></div>
+    <p style="margin:-6px 0 12px;color:var(--muted)">Alvo: ${esc(r.alvo)}</p>
+    ${nomesFalhos.length ? `<div class="erro" style="white-space:normal;margin-bottom:12px"><b>Cenários com falha:</b> ${nomesFalhos.map(n => `<span class="mono">${esc(n)}</span> (${falhosPorCenario[n]})`).join(" · ")}</div>`
+      : `<div class="info" style="background:var(--ok-bg);border-color:#a8dcbd;color:var(--ok);margin-bottom:12px"><b>Tudo verde.</b> O sistema se comportou como os cenários esperam.</div>`}`;
+  $("#t-filtros").style.display = "flex";
+  const linhas = r.resultados.map((x, i) => ({x, i})).filter(({x}) => FILTRO === "todos" || !x.passou);
+  $("#t-tabela").innerHTML = `<table><thead><tr><th></th><th>Cenário</th><th>Documento</th><th>Esperado</th><th>Obtido</th><th>ms</th></tr></thead><tbody>
+    ${linhas.map(({x, i}) => `<tr class="clicavel" onclick="detalheTeste(${i}, this)">
+      <td class="${x.passou ? "ok" : "bad"}">${x.passou ? "✓" : "✗"}</td>
+      <td class="mono">${esc(x.cenario)}</td><td class="mono">${esc(x.documento)}</td>
+      <td>${tag(x.esperado.decisao)}<br><small>${esc(x.esperado.motivo || "")}</small></td>
+      <td>${tag(x.obtido.decisao)}<br><small>${esc(x.obtido.motivo || "")}</small></td>
+      <td><small>${x.ms}</small></td></tr>`).join("") || `<tr><td colspan="6" class="vazio">Nenhuma falha.</td></tr>`}</tbody></table>`;
+}
+function filtrarTestes(f) {
+  FILTRO = f; document.querySelectorAll("#t-filtros .chip").forEach(c => c.classList.toggle("on", c.dataset.f === f));
+  if (TESTES) desenharTestes();
+}
+function detalheTeste(i, tr) {
+  document.querySelectorAll("#t-tabela tr.sel").forEach(t => t.classList.remove("sel")); tr.classList.add("sel");
+  const x = TESTES.resultados[i];
+  $("#t-detalhe").innerHTML = `<div class="card"><b>${x.passou ? "✓ Passou" : "✗ Falhou"}</b> · <span class="mono">${esc(x.cenario)}</span>
+    <p style="margin:6px 0 10px">Esperado ${tag(x.esperado.decisao)} <small>${esc(x.esperado.motivo || "")}</small> → obtido ${tag(x.obtido.decisao)} <small>${esc(x.obtido.motivo || "")}</small></p>
+    <label>Registro enviado à API</label><pre class="json">${jsonBonito(x.registro)}</pre></div>`;
+}
+
+// --------------------------------------------------------------- EDITOR
+const MODELOS = {
+gap: `# Uma regra que o sistema de exemplo NÃO implementa.
+# O teste vai falhar: ou o sistema tem um gap, ou o cenário está errado.
+# Essa conversa com o negócio é justamente o valor do teste.
+id: pf-sem-renda-pede-cartao
+nome: Cliente sem renda comprovada pede cartão de crédito
+tags: [pf, cartao, credito, excecao]
+herda: pf-abertura-conta-sucesso
+quantidade: 3
+cliente:
+  renda_mensal: 0
+  profissao: Sem ocupação declarada
+produtos:
+  - tipo: cartao_credito
+    limite: 5000
+    utilizado: 0
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: SEM_RENDA_COMPROVADA
+`,
+heranca: `# Herda tudo do caminho feliz PJ e muda só o que importa.
+id: pj-alfanumerico-cartao-excedido
+nome: Empresa com CNPJ alfanumérico e cartão corporativo acima do limite
+tags: [pj, cnpj-alfanumerico, cartao, limite, excecao]
+herda: pj-cnpj-alfanumerico-sucesso
+quantidade: 3
+cliente:
+  porte: EPP
+  segmento: EMPRESAS        # campo extra: vai para o registro como está
+produtos:
+  - tipo: cartao_credito
+    bandeira: MASTERCARD
+    limite: 20000
+    utilizado: {min: 20500, max: 26000}
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: LIMITE_EXCEDIDO
+`,
+zero: `# Cenário completo, sem herança.
+id: pf-jovem-primeira-conta
+nome: Jovem de 18 a 24 anos abre a primeira conta digital
+tags: [pf, abertura-conta, sucesso]
+quantidade: 5
+cliente:
+  tipo: PF
+  idade: {min: 18, max: 24}
+  renda_mensal: {min: 0, max: 3500, casas: 2}
+  estado_civil: SOLTEIRO
+  profissao: [Estudante, Estagiário, Atendente, Desenvolvedor júnior]
+conta:
+  tipo: [corrente, pagamento]
+  saldo: 0
+  limite_cheque_especial: 0
+produtos:
+  - tipo: chave_pix
+    tipo_chave: [CPF, EMAIL, ALEATORIA]
+eventos:
+  - tipo: onboarding_digital
+    canal: APP
+    selfie_validada: true
+    dias_atras: 1
+resultado_esperado:
+  decisao: APROVADO
+`};
+function carregarModelo() { $("#e-yaml").value = MODELOS[$("#e-modelo").value]; }
+async function validarYaml() {
+  try {
+    const r = await api("/api/cenarios/validar", {yaml: $("#e-yaml").value});
+    $("#e-saida").innerHTML = r.ok
+      ? `<div class="card"><div class="info" style="background:var(--ok-bg);border-color:#a8dcbd;color:var(--ok)"><b>Cenário válido:</b> <span class="mono">${esc(r.cenario.id)}</span> · esperado ${tag(r.cenario.decisao)}</div>
+         <label>Cenário com a herança resolvida</label><pre class="json">${esc(r.resolvido)}</pre></div>`
+      : `<div class="erro"><b>Cenário inválido</b>\n• ${r.erros.map(esc).join("\n• ")}</div>`;
+  } catch (e) { erro("#e-saida", e); }
+}
+async function gerarDoEditor() {
+  try {
+    const r = await api("/api/gerar", {yaml: $("#e-yaml").value, quantidade: 1, seed: 42});
+    $("#e-saida").innerHTML = `<div class="card"><label style="margin-top:0">Prévia (1 registro, seed 42)</label><pre class="json">${jsonBonito(r.registros[0])}</pre></div>`;
+  } catch (e) { erro("#e-saida", e); }
+}
+async function testarDoEditor() {
+  carregando("#e-saida", "Testando…");
+  try {
+    const r = await api("/api/testes/executar", {yaml: $("#e-yaml").value, quantidade: 3, seed: 42, modo: "correto"});
+    const x = r.resultados;
+    $("#e-saida").innerHTML = `<div class="card">
+      <div class="${r.falhou ? "erro" : "info"}" style="white-space:normal;${r.falhou ? "" : "background:var(--ok-bg);border-color:#a8dcbd;color:var(--ok)"}">
+        <b>${r.passou} de ${r.total} passaram.</b> ${r.falhou ? "O sistema de exemplo respondeu diferente do que o seu cenário espera." : "O sistema se comportou como o cenário espera."}</div>
+      <table style="margin-top:12px"><thead><tr><th></th><th>Documento</th><th>Esperado</th><th>Obtido</th></tr></thead><tbody>
+      ${x.map(t => `<tr><td class="${t.passou ? "ok" : "bad"}">${t.passou ? "✓" : "✗"}</td><td class="mono">${esc(t.documento)}</td>
+        <td>${tag(t.esperado.decisao)} <small>${esc(t.esperado.motivo || "")}</small></td>
+        <td>${tag(t.obtido.decisao)} <small>${esc(t.obtido.motivo || "")}</small></td></tr>`).join("")}</tbody></table>
+      ${r.falhou ? `<p style="margin:12px 0 0;color:var(--muted)">E agora? Ou o sistema tem um <b>gap</b> (falta a regra), ou o <b>cenário</b> está errado. Essa é a conversa a ter com a área de negócio.</p>` : ""}
+    </div>`;
+  } catch (e) { erro("#e-saida", e); }
+}
+
+// ----------------------------------------------------------- DOCUMENTOS
+async function gerarDocs() {
+  const t = $("#d-tipo").value;
+  const q = new URLSearchParams({tipo: t === "cpf" ? "cpf" : "cnpj", quantidade: $("#d-qtd").value, numerico: t === "cnpjn",
+    filial: $("#d-filial").checked, invalido: $("#d-invalido").checked});
+  try {
+    const r = await api("/api/documentos/gerar?" + q);
+    $("#d-gerados").innerHTML = `<table><thead><tr><th>Formatado</th><th>Sem máscara</th><th>DV</th><th></th></tr></thead><tbody>
+      ${r.map(d => `<tr><td class="mono">${esc(d.formatado)}</td><td class="mono">${esc(d.valor)}</td><td class="${d.valido ? "ok" : "bad"}">${d.valido ? "válido" : "inválido"}</td>
+        <td>${t !== "cpf" ? `<a href="#" onclick="explicarEste('${d.formatado}');return false">ver cálculo</a>` : ""}</td></tr>`).join("")}</tbody></table>`;
+  } catch (e) { erro("#d-gerados", e); }
+}
+async function checarDocs() {
+  try {
+    const r = await api("/api/documentos/checar", {documentos: $("#d-lista").value.split("\n")});
+    $("#d-checados").innerHTML = `<table><tbody>${r.map(d => `<tr><td class="mono">${esc(d.documento)}</td><td>${esc(d.tipo)}</td>
+      <td class="${d.valido ? "ok" : "bad"}">${d.valido ? "✓ válido" : "✗ inválido"}</td></tr>`).join("")}</tbody></table>`;
+  } catch (e) { erro("#d-checados", e); }
+}
+function explicarEste(c) { $("#d-explicar").value = c; explicarCnpj(); destacar("#d-calculo"); }
+async function explicarCnpj() {
+  try {
+    const r = await api("/api/documentos/explicar-cnpj?cnpj=" + encodeURIComponent($("#d-explicar").value));
+    const etapa = e => `<p style="margin:12px 0 4px"><b>${e.dv}º dígito verificador</b></p>
+      <div style="overflow:auto"><table class="calc mono"><tr><th>Caractere</th>${e.linhas.map(l => `<td><b>${esc(l.caractere)}</b></td>`).join("")}</tr>
+      <tr><th>Valor (ASCII−48)</th>${e.linhas.map(l => `<td style="${/[A-Z]/.test(l.caractere) ? "color:var(--accent);font-weight:700" : ""}">${l.valor}</td>`).join("")}</tr>
+      <tr><th>× Peso</th>${e.linhas.map(l => `<td>${l.peso}</td>`).join("")}</tr>
+      <tr><th>= Produto</th>${e.linhas.map(l => `<td>${l.produto}</td>`).join("")}</tr></table></div>
+      <p style="margin:4px 0">Soma ${e.soma} · resto da divisão por 11 = ${e.resto} → ${e.resto < 2 ? "resto &lt; 2, DV = 0" : `11 − ${e.resto} = <b>${e.resultado}</b>`}</p>`;
+    const veredito = r.valido === null ? "" : r.valido
+      ? `<div class="info" style="background:var(--ok-bg);border-color:#a8dcbd;color:var(--ok)">DV informado <b>${r.dv_informado}</b> = calculado <b>${r.dv_calculado}</b>: CNPJ válido.</div>`
+      : `<div class="erro">DV informado <b>${esc(r.dv_informado)}</b> ≠ calculado <b>${r.dv_calculado}</b>: CNPJ inválido. O correto seria <span class="mono">${esc(r.formatado)}</span>.</div>`;
+    $("#d-calculo").innerHTML = veredito + r.etapas.map(etapa).join("");
+  } catch (e) { erro("#d-calculo", e); }
+}
+
+// -------------------------------------------------------------- ROTEIRO
+const ROTEIRO = [
+  { titulo: "Seu primeiro CNPJ alfanumérico", onde: "CPF e CNPJ",
+    objetivo: "Entender o novo formato e como o dígito verificador funciona com letras.",
+    passos: ["Clique em <b>Fazer agora</b>: são gerados 5 CNPJs alfanuméricos e aberto o cálculo do exemplo oficial da Receita, <code>12.ABC.345/01DE-35</code>.",
+             "Na tabela do cálculo, veja que <code>A</code> vale 17, <code>B</code> 18, <code>C</code> 19 (ASCII − 48).",
+             "Troque o final <code>35</code> por <code>36</code> e clique em <b>Calcular</b>: o CNPJ fica inválido.",
+             "Clique em <b>ver cálculo</b> em um dos CNPJs gerados."],
+    observar: "As 12 primeiras posições aceitam letras; os 2 dígitos verificadores continuam sempre numéricos. O algoritmo é o mesmo módulo 11 de sempre.",
+    fazer() { mostrarAba("docs"); $("#d-tipo").value = "cnpj"; $("#d-qtd").value = 5; $("#d-filial").checked = false; $("#d-invalido").checked = false;
+      gerarDocs(); $("#d-explicar").value = "12.ABC.345/01DE-35"; explicarCnpj(); destacar("#d-calculo"); } },
+  { titulo: "Anatomia de uma massa", onde: "Gerar massa",
+    objetivo: "Ver que a massa é um caso de teste inteiro, não um campo solto.",
+    passos: ["<b>Fazer agora</b> gera 3 registros do cenário <code>pj-socio-cpf-irregular</code>.",
+             "Clique em uma linha e percorra o JSON: <code>cliente → socios → conta → produtos → resultado_esperado</code>.",
+             "Ache o sócio com <code>administrador: true</code> e <code>situacao_cpf: SUSPENSA</code>.",
+             "Confira que as participações dos sócios somam 100% e que todos os ids se ligam."],
+    observar: "O cenário descreve a situação de negócio; o gerador cuida da coerência: CPFs válidos, datas plausíveis, e-mails no domínio reservado <code>.test</code> e o campo <code>_sintetico: true</code>.",
+    fazer() { mostrarAba("gerar"); selecionarCenarios(["pj-socio-cpf-irregular"]); $("#g-qtd").value = 3; $("#g-seed").value = 42; gerarMassa(); } },
+  { titulo: "Mesma semente, mesma massa", onde: "Gerar massa",
+    objetivo: "Garantir que um bug encontrado por alguém possa ser reproduzido por qualquer pessoa.",
+    passos: ["<b>Fazer agora</b> gera o caminho feliz PF e PJ com <code>seed 42</code>. Anote a <b>impressão digital</b>.",
+             "Clique em <b>Gerar</b> de novo: a impressão digital é idêntica.",
+             "Mude a semente para <code>43</code> e gere: tudo muda.",
+             "Volte para <code>42</code>: a massa original volta, byte a byte."],
+    observar: "Semente + data de referência = massa determinística. No ticket do bug, basta anotar <code>--seed 42 --data-referencia 2026-12-17</code>.",
+    fazer() { mostrarAba("gerar"); selecionarCenarios(["pf-abertura-conta-sucesso", "pj-cnpj-alfanumerico-sucesso"]); $("#g-qtd").value = 5; $("#g-seed").value = 42; gerarMassa().then(() => destacar("#g-hash")); } },
+  { titulo: "O catálogo inteiro contra uma API", onde: "Testar uma API",
+    objetivo: "Usar a massa para testar um sistema de verdade, de ponta a ponta.",
+    passos: ["<b>Fazer agora</b> roda os 18 cenários × 5 registros contra a API de exemplo (versão correta).",
+             "Veja o placar: 90 casos, todos verdes.",
+             "Clique em uma linha para ver o registro que foi enviado à API.",
+             "Abra <a href='/docs' target='_blank'>/docs</a> e chame <code>POST /sut/abrir-conta</code> à mão com um registro."],
+    observar: "Cada cenário traz o seu <code>resultado_esperado</code>. O teste é só comparar: esperado × obtido.",
+    fazer() { mostrarAba("testar"); $("#t-alvo").value = "correto"; alvoMudou(); $("#t-escopo").value = "todos"; escopoMudou(); $("#t-qtd").value = 5; $("#t-seed").value = 42; executarTestes(); } },
+  { titulo: "O sistema que não está pronto para o CNPJ alfanumérico", onde: "Testar uma API",
+    objetivo: "Achar um defeito antes de existir um único cliente real com CNPJ de letras.",
+    passos: ["<b>Fazer agora</b> troca o alvo para a versão <b>legado</b>, que valida CNPJ com <code>^\\d{14}$</code>.",
+             "Veja quais cenários falham: só os que usam CNPJ alfanumérico.",
+             "Note que <code>pj-cnpj-numerico-regressao</code> continua passando.",
+             "Repare em <code>pj-situacao-inapta</code>: falha só em parte, porque ele sorteia o formato do CNPJ (<code>cnpj: qualquer</code>)."],
+    observar: "Este é o ganho de antecipar testes com dados sintéticos: o cenário existe antes de a jornada real ficar pronta e antes de haver dados em produção.",
+    fazer() { mostrarAba("testar"); $("#t-alvo").value = "legado_cnpj"; alvoMudou(); $("#t-escopo").value = "todos"; escopoMudou(); $("#t-qtd").value = 5; $("#t-seed").value = 42;
+      executarTestes().then(() => filtrarTestes("falhas")); } },
+  { titulo: "O bug de borda que a produção esconde", onde: "Testar uma API",
+    objetivo: "Ver por que casos de borda precisam ser fabricados.",
+    passos: ["<b>Fazer agora</b> testa a versão com <code>idade &gt; 18</code> no lugar de <code>idade &gt;= 18</code>.",
+             "Só um cenário falha: <code>pf-idade-limite-18</code>.",
+             "Abra uma falha e confira a <code>data_nascimento</code>: o cliente fez 18 anos há poucos meses."],
+    observar: "Numa cópia de produção quase ninguém tem exatamente 18 anos. Com massa sintética o caso de borda existe sempre, em todo build.",
+    fazer() { mostrarAba("testar"); $("#t-alvo").value = "bug_maioridade"; alvoMudou(); $("#t-escopo").value = "todos"; escopoMudou(); $("#t-qtd").value = 5; $("#t-seed").value = 42;
+      executarTestes().then(() => filtrarTestes("falhas")); } },
+  { titulo: "Seu cenário revela uma regra que falta", onde: "Editor de cenários",
+    objetivo: "Escrever um cenário novo e descobrir um gap de requisito.",
+    passos: ["<b>Fazer agora</b> abre o modelo “PF sem renda pede cartão”, que herda do caminho feliz.",
+             "Clique em <b>Validar</b> e veja o cenário com a herança resolvida.",
+             "Clique em <b>Testar contra a API de exemplo</b>: o sistema aprova, mas o cenário esperava <code>RECUSADO</code>.",
+             "Agora edite: troque para o modelo de herança PJ e teste de novo (este passa)."],
+    observar: "Um teste que falha nem sempre é bug de código: pode ser uma regra que ninguém implementou. Cenários versionados viram a especificação viva do negócio.",
+    fazer() { mostrarAba("editor"); $("#e-modelo").value = "gap"; carregarModelo(); validarYaml(); destacar("#e-yaml"); } },
+  { titulo: "Levar a massa para um banco de dados", onde: "Gerar massa",
+    objetivo: "Popular um banco de testes com tabelas relacionais.",
+    passos: ["<b>Fazer agora</b> seleciona todos os cenários com a tag <code>cnpj-alfanumerico</code>.",
+             "Clique em <b>SQL</b> para baixar <code>massa.sql</code>.",
+             "No Terminal: <code>sqlite3 massa.db &lt; ~/Downloads/massa.sql</code>",
+             "Consulte: <code>sqlite3 massa.db \"select cenario, decisao_esperada, count(*) from casos_teste group by 1,2\"</code>"],
+    observar: "São 6 tabelas ligadas por ids: <code>casos_teste</code>, <code>clientes</code>, <code>socios</code>, <code>contas</code>, <code>produtos</code>, <code>eventos</code>. O mesmo SQL roda no PostgreSQL.",
+    fazer() { mostrarAba("gerar"); selecionarCenarios(CENARIOS.filter(c => c.tags.includes("cnpj-alfanumerico")).map(c => c.id)); $("#g-qtd").value = 5; $("#g-seed").value = 42; gerarMassa(); } },
+];
+function feitos() { try { return JSON.parse(localStorage.getItem("massa-roteiro") || "[]"); } catch { return []; } }
+function marcarFeito(i, v) {
+  const f = new Set(feitos()); v ? f.add(i) : f.delete(i);
+  try { localStorage.setItem("massa-roteiro", JSON.stringify([...f])); } catch {}
+  desenharRoteiro();
+}
+function desenharRoteiro() {
+  const f = new Set(feitos());
+  $("#casos").innerHTML = ROTEIRO.map((c, i) => `
+    <div class="caso ${f.has(i) ? "feito" : ""}">
+      <div class="topo"><div class="num">${f.has(i) ? "✓" : i + 1}</div><h3>${c.titulo}</h3><span class="onde">${c.onde}</span></div>
+      <p>${c.objetivo}</p>
+      <ol>${c.passos.map(p => `<li>${p}</li>`).join("")}</ol>
+      <div class="obs"><b>O que observar:</b> ${c.observar}</div>
+      <div class="rod"><button class="b" onclick="ROTEIRO[${i}].fazer()">Fazer agora</button>
+        <label><input type="checkbox" ${f.has(i) ? "checked" : ""} onchange="marcarFeito(${i}, this.checked)">Concluído</label></div>
+    </div>`).join("");
+  $("#prog-txt").textContent = `${f.size} de ${ROTEIRO.length} concluídos`;
+  $("#prog-bar").style.width = `${100 * f.size / ROTEIRO.length}%`;
+}
+
+iniciar().catch(e => { document.querySelector("main").innerHTML = `<div class="erro">Não foi possível falar com o servidor: ${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

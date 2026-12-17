@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "massa-br"
+dynamic = ["version"]
+description = "Massa de teste sintética para o domínio bancário brasileiro: CPF, CNPJ alfanumérico, contas e cenários declarativos."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Olavo Borges" }]
+keywords = [
+    "test-data", "synthetic-data", "test-data-management", "tdm", "cnpj", "cnpj-alfanumerico",
+    "cpf", "lgpd", "brasil", "banking", "qa",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = ["faker>=24", "pyyaml>=6"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "fastapi>=0.110", "httpx>=0.27"]
+studio = ["fastapi>=0.110", "uvicorn>=0.29"]
+
+[project.scripts]
+massa-br = "massa_br.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/oborges/massa-br"
+Issues = "https://github.com/oborges/massa-br/issues"
+
+[tool.hatch.version]
+path = "src/massa_br/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/massa_br"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = ["B905"]  # zip() com tamanhos diferentes é intencional nos cálculos de DV

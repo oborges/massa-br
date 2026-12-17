@@ -1,0 +1,25 @@
+# Exemplo de cenário completo, sem herança.
+id: pf-jovem-primeira-conta
+nome: Jovem de 18 a 24 anos abre a primeira conta digital
+tags: [pf, abertura-conta, sucesso]
+quantidade: 10
+cliente:
+  tipo: PF
+  idade: {min: 18, max: 24}
+  renda_mensal: {min: 0, max: 3500, casas: 2}
+  estado_civil: SOLTEIRO
+  profissao: [Estudante, Estagiário, Atendente, Desenvolvedor júnior]
+conta:
+  tipo: [corrente, pagamento]
+  saldo: 0
+  limite_cheque_especial: 0
+produtos:
+  - tipo: chave_pix
+    tipo_chave: [CPF, EMAIL, ALEATORIA]
+eventos:
+  - tipo: onboarding_digital
+    canal: APP
+    selfie_validada: true
+    dias_atras: 1
+resultado_esperado:
+  decisao: APROVADO

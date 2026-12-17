@@ -1,0 +1,20 @@
+id: pf-conta-bloqueada-suspeita-fraude
+nome: Conta PF bloqueada após tentativas de fraude
+tags: [pf, conta, fraude, excecao]
+herda: pf-abertura-conta-sucesso
+conta:
+  status: BLOQUEADA
+  motivo_bloqueio: SUSPEITA_FRAUDE
+eventos:
+  - tipo: tentativa_fraude
+    canal: [APP, INTERNET_BANKING]
+    descricao: Login de dispositivo não reconhecido seguido de troca de senha
+    dias_atras: 3
+  - tipo: tentativa_fraude
+    canal: PIX
+    descricao: Pix de alto valor para chave cadastrada há menos de 1 hora
+    valor: {min: 5000, max: 20000, casas: 2}
+    dias_atras: 2
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: CONTA_BLOQUEADA

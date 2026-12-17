@@ -1,0 +1,14 @@
+id: pj-cnpj-alfanumerico-dv-invalido
+nome: CNPJ alfanumérico com dígito verificador inválido
+descricao: >
+  O formato está correto (12 alfanuméricos + 2 dígitos), mas os DVs não batem com o
+  módulo 11. Deve ser barrado na validação de entrada.
+tags: [pj, abertura-conta, cnpj-alfanumerico, validacao-entrada, borda]
+herda: pj-cnpj-alfanumerico-sucesso
+cliente:
+  cnpj: {formato: alfanumerico, valido: false}
+conta: false
+produtos: []
+resultado_esperado:
+  decisao: ERRO_VALIDACAO
+  motivo: CNPJ_DV_INVALIDO

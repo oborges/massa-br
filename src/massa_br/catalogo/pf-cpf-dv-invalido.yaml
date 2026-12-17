@@ -1,0 +1,14 @@
+id: pf-cpf-dv-invalido
+nome: CPF com dígito verificador inválido
+descricao: >
+  Teste de validação de entrada: o formulário/API deve rejeitar o CPF antes de qualquer
+  consulta externa.
+tags: [pf, abertura-conta, validacao-entrada, borda]
+herda: pf-abertura-conta-sucesso
+cliente:
+  cpf: invalido
+conta: false
+produtos: []
+resultado_esperado:
+  decisao: ERRO_VALIDACAO
+  motivo: CPF_DV_INVALIDO

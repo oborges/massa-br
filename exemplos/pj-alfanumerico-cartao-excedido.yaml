@@ -1,0 +1,21 @@
+# Exemplo de cenário próprio que herda do catálogo e muda só o necessário.
+#   massa-br gerar exemplos/pj-alfanumerico-cartao-excedido.yaml -n 3 --seed 1
+id: pj-alfanumerico-cartao-excedido
+nome: Empresa com CNPJ alfanumérico e cartão corporativo acima do limite
+tags: [pj, cnpj-alfanumerico, cartao, limite, excecao]
+herda: pj-cnpj-alfanumerico-sucesso
+cliente:
+  porte: EPP
+  # campos extras são copiados para o cliente como estão
+  segmento: EMPRESAS
+produtos:
+  - tipo: cartao_credito
+    bandeira: MASTERCARD
+    limite: 20000
+    utilizado: {min: 20500, max: 26000}
+  - tipo: investimento
+    ativo: CDB
+    valor_aplicado: {min: 50000, max: 150000, casas: 2}
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: LIMITE_EXCEDIDO

@@ -1,0 +1,12 @@
+id: pj-mei-conta-pagamento
+nome: MEI com CNPJ alfanumérico abre conta de pagamento
+tags: [pj, mei, abertura-conta, cnpj-alfanumerico, sucesso]
+herda: pj-cnpj-alfanumerico-sucesso
+cliente:
+  porte: MEI
+  socios: 1
+conta:
+  tipo: pagamento
+  limite_cheque_especial: 0
+resultado_esperado:
+  decisao: APROVADO

@@ -1,0 +1,29 @@
+name: Sugerir cenário
+description: Um caso de teste que deveria estar no catálogo
+labels: [cenario]
+body:
+  - type: textarea
+    id: situacao
+    attributes:
+      label: Situação
+      description: Que situação de negócio o cenário representa?
+      placeholder: Empresa com CNPJ baixado que ainda tem conta ativa
+    validations:
+      required: true
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo de cliente
+      options: [PF, PJ]
+    validations:
+      required: true
+  - type: input
+    id: esperado
+    attributes:
+      label: Resultado esperado
+      placeholder: RECUSADO / CNPJ_BAIXADO
+  - type: textarea
+    id: referencia
+    attributes:
+      label: Referência (opcional)
+      description: Norma ou documentação pública relacionada. Não cole dados reais.

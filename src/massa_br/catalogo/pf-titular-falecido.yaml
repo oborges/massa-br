@@ -1,0 +1,11 @@
+id: pf-titular-falecido
+nome: CPF de titular falecido
+tags: [pf, abertura-conta, excecao, receita-federal, fraude]
+herda: pf-abertura-conta-sucesso
+cliente:
+  situacao_cpf: TITULAR_FALECIDO
+conta: false
+produtos: []
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: TITULAR_FALECIDO

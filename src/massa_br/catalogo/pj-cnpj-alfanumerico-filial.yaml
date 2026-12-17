@@ -1,0 +1,12 @@
+id: pj-cnpj-alfanumerico-filial
+nome: Filial com ordem de estabelecimento alfanumérica
+descricao: >
+  As 4 posições de ordem (estabelecimento) também podem conter letras. Útil para testar
+  regras que identificam matriz/filial olhando "0001".
+tags: [pj, abertura-conta, cnpj-alfanumerico, filial, borda]
+herda: pj-cnpj-alfanumerico-sucesso
+cliente:
+  cnpj: {formato: alfanumerico, filial: true}
+  porte: DEMAIS
+resultado_esperado:
+  decisao: APROVADO

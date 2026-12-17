@@ -1,0 +1,14 @@
+id: pf-cpf-situacao-irregular
+nome: CPF com situação cadastral irregular na Receita
+descricao: >
+  O CPF tem DV válido, mas a situação cadastral não é REGULAR. A abertura deve ser recusada
+  ou ficar pendente até a regularização (ajuste à regra do seu negócio).
+tags: [pf, abertura-conta, excecao, receita-federal]
+herda: pf-abertura-conta-sucesso
+cliente:
+  situacao_cpf: [SUSPENSA, PENDENTE_REGULARIZACAO, CANCELADA, NULA]
+conta: false
+produtos: []
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: CPF_IRREGULAR

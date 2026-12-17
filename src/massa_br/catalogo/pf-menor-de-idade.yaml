@@ -1,0 +1,12 @@
+id: pf-menor-de-idade
+nome: Menor de idade tenta abrir conta sem responsável
+tags: [pf, abertura-conta, excecao, borda]
+herda: pf-abertura-conta-sucesso
+cliente:
+  idade: {min: 12, max: 17}
+  renda_mensal: 0
+conta: false
+produtos: []
+resultado_esperado:
+  decisao: RECUSADO
+  motivo: MENOR_SEM_RESPONSAVEL

@@ -1,0 +1,21 @@
+# Publica no PyPI ao criar uma release no GitHub (Trusted Publishing, sem token).
+# Antes do primeiro uso, configure o "trusted publisher" em https://pypi.org/manage/account/publishing/
+name: Publicar no PyPI
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build && python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1

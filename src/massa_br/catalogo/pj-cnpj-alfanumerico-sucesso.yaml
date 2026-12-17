@@ -1,0 +1,20 @@
+id: pj-cnpj-alfanumerico-sucesso
+nome: Empresa com CNPJ alfanumérico abre conta corrente
+descricao: >
+  Caminho feliz da abertura de conta PJ com o novo CNPJ alfanumérico (IN RFB nº 2.229/2024).
+  Base para os demais cenários PJ.
+tags: [pj, abertura-conta, cnpj-alfanumerico, sucesso]
+cliente:
+  tipo: PJ
+  cnpj: alfanumerico
+  porte: [ME, EPP]
+  situacao_cadastral: ATIVA
+  socios: {min: 1, max: 3}
+conta:
+  tipo: corrente
+  status: ATIVA
+produtos:
+  - tipo: chave_pix
+    tipo_chave: CNPJ
+resultado_esperado:
+  decisao: APROVADO

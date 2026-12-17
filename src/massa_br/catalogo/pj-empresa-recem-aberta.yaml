@@ -1,0 +1,18 @@
+id: pj-empresa-recem-aberta
+nome: Empresa aberta há menos de 1 ano pede capital de giro
+descricao: >
+  Empresas muito novas costumam ter regras de crédito próprias. A data de abertura fica
+  dentro dos últimos 12 meses em relação à data de referência.
+tags: [pj, credito, cnpj-alfanumerico, borda]
+herda: pj-cnpj-alfanumerico-sucesso
+cliente:
+  idade_empresa_anos: 0
+  porte: ME
+produtos:
+  - tipo: emprestimo
+    modalidade: CAPITAL_DE_GIRO
+    parcelas_pagas: 0
+    status: SOLICITADO
+resultado_esperado:
+  decisao: EM_ANALISE
+  motivo: EMPRESA_SEM_HISTORICO
