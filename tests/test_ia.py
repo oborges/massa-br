@@ -149,7 +149,7 @@ def test_openai_compativel_com_json_schema(sim):
 
 def test_openai_cai_para_json_object_quando_nao_suporta_schema(sim):
     sim.respostas = [(400, {"error": "response_format json_schema is not supported"}), PLANO_OK]
-    r = ia.criar_cenario("x", _config(sim, "openai", modelo="m"))
+    r = ia.criar_cenario(DESCRICAO_PJ, _config(sim, "openai", modelo="m"))
     assert [p["corpo"]["response_format"]["type"] for p in sim.pedidos] == ["json_schema", "json_object"]
     assert r.tentativas == 1
 
@@ -169,7 +169,7 @@ def test_pede_de_novo_quando_a_resposta_nao_e_json(sim):
 def test_desiste_depois_das_tentativas(sim):
     sim.respostas = ["sem json", "sem json", "sem json"]
     with pytest.raises(ia.ErroIA, match="3 tentativas"):
-        ia.criar_cenario("x", _config(sim))
+        ia.criar_cenario(DESCRICAO_PJ, _config(sim))
 
 
 def test_erros_acionaveis_do_ollama(sim):
@@ -345,3 +345,49 @@ def test_schema_exige_todos_os_campos():
         schema = ia.schema_resposta(tipo)
         assert set(schema["required"]) == set(schema["properties"])
         assert list(schema["properties"])[-2:] == ["decisao_esperada", "motivo_esperado"]  # fatos antes da decisão
+
+
+def test_modelo_decide_o_tipo_quando_o_texto_nao_deixa_claro(sim):
+    sim.respostas = [{"tipo_cliente": "PJ"}, PLANO_OK]
+    r = ia.criar_cenario("padaria do bairro abrindo conta", _config(sim))
+    assert sim.pedidos[0]["corpo"]["format"] == ia._SCHEMA_TIPO
+    assert sim.pedidos[1]["corpo"]["format"] == ia.schema_resposta("PJ")
+    assert r.spec["cliente"]["tipo"] == "PJ"
+
+
+def test_tipo_claro_nao_gasta_chamada_extra(sim):
+    sim.respostas = [PLANO_OK]
+    ia.criar_cenario(DESCRICAO_PJ, _config(sim))
+    assert len(sim.pedidos) == 1
+
+
+@pytest.mark.parametrize(
+    "descricao, esperado",
+    [
+        ("duas lojas (pessoa jurídica)", ("PJ", True)),
+        ("cliente de 40 anos", ("PF", True)),
+        ("cliente com CPF suspenso", ("PF", True)),
+        ("cliente com cartão estourado", ("PF", False)),
+    ],
+)
+def test_certeza_do_tipo(descricao, esperado):
+    assert ia.inferir_tipo_com_certeza(descricao) == esperado
+
+
+def test_fato_so_do_modelo_nao_derruba_a_decisao_do_modelo():
+    modelo = {"tipo_cliente": "PJ", "situacao_cadastral": "NULA", "decisao_esperada": "APROVADO"}
+    p = ia.combinar({"tipo_cliente": "PJ"}, modelo)
+    assert p["decisao_esperada"] == "APROVADO" and "situacao_cadastral" not in p
+    assert any("situacao_cadastral" in a for a in p["_avisos"])
+
+
+def test_fato_do_texto_continua_valendo_contra_o_modelo():
+    modelo = {"tipo_cliente": "PJ", "decisao_esperada": "APROVADO"}
+    p = ia.combinar(ia.extrair_pistas("empresa inapta"), modelo)
+    assert (p["decisao_esperada"], p["situacao_cadastral"]) == ("RECUSADO", "INAPTA")
+
+
+def test_fato_do_modelo_coerente_com_a_decisao_e_mantido():
+    resposta = {"cpf_com_digito_errado": True, "decisao_esperada": "ERRO_VALIDACAO"}
+    p = ia.combinar({"tipo_cliente": "PF"}, ia.resposta_para_plano(resposta, "PF"))
+    assert p["cpf_valido"] is False and p["decisao_esperada"] == "ERRO_VALIDACAO"

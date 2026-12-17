@@ -4,8 +4,8 @@
 Usa dois conjuntos de casos:
 
 - desenvolvimento (scripts/avaliacao_ia.yaml): usado para ajustar prompt e regras;
-- validação (scripts/avaliacao_ia_validacao.yaml): frases novas, NUNCA usadas para ajustar.
-  É o número que vale para comparar modelos.
+- validação (scripts/avaliacao_ia_validacao.yaml, v2): frases novas, NUNCA usadas para ajustar.
+  É o número que vale para comparar modelos. A v1 (validacao-v1) fica como histórico.
 
 Exemplos:
 
@@ -35,7 +35,9 @@ from massa_br import ia  # noqa: E402
 CONJUNTOS = {
     "desenvolvimento": RAIZ / "scripts" / "avaliacao_ia.yaml",
     "validacao": RAIZ / "scripts" / "avaliacao_ia_validacao.yaml",
+    "validacao-v1": RAIZ / "scripts" / "avaliacao_ia_validacao_v1.yaml",  # histórico, não neutro
 }
+PADRAO = ["desenvolvimento", "validacao"]
 
 
 def _valor(plano: dict, caminho: str):
@@ -113,7 +115,7 @@ def main() -> int:
         config = ia.config_do_ambiente(provedor=args.provedor, modelo=args.modelo, url=args.url)
         rotulo = f"regras + {config.descricao()}"
     print(f"Avaliando com {rotulo}")
-    nomes = list(CONJUNTOS) if args.conjunto == "todos" else [args.conjunto]
+    nomes = PADRAO if args.conjunto == "todos" else [args.conjunto]
     resumos = []
     for nome in nomes:
         casos = yaml.safe_load(CONJUNTOS[nome].read_text(encoding="utf-8"))

@@ -39,6 +39,7 @@ __all__ = [
     "combinar",
     "extrair_pistas",
     "inferir_tipo",
+    "inferir_tipo_com_certeza",
     "resposta_para_plano",
     "schema_resposta",
     "PROVEDORES",
@@ -318,18 +319,25 @@ def _normalizar(texto: str) -> str:
     return re.sub(r"\s+", " ", texto)
 
 
-def inferir_tipo(descricao: str) -> str:
-    """PF ou PJ, pelas palavras da descrição (PF quando não há sinal de empresa)."""
+def inferir_tipo_com_certeza(descricao: str) -> tuple[str, bool]:
+    """(PF ou PJ, se as palavras da descrição deixam isso claro)."""
     t = _normalizar(descricao)
     if re.search(r"\bpessoa fisica\b|\bpf\b", t):
-        return "PF"
+        return "PF", True
     if re.search(
-        r"\b(empresas?|cnpj|meis?|epps?|microempre\w*|socios?|filia(l|is)|pj|razao social|capital de giro|"
-        r"corporativ\w*|companhias?|ltda|s\.?a\.?)\b",
+        r"\b(empresas?|cnpj|meis?|epps?|microempre\w*|socios?|filia(l|is)|pj|pessoa juridica|razao social|"
+        r"capital de giro|corporativ\w*|companhias?|ltda|s\.?a\.?)\b",
         t,
     ) or re.search(r"\bMEs?\b", descricao):
-        return "PJ"
-    return "PF"
+        return "PJ", True
+    if re.search(r"\bcpf\b|\b\d{1,3} anos\b|\bpessoas?\b", t):
+        return "PF", True
+    return "PF", False
+
+
+def inferir_tipo(descricao: str) -> str:
+    """PF ou PJ pelas palavras da descrição (PF quando não há sinal)."""
+    return inferir_tipo_com_certeza(descricao)[0]
 
 
 def _perto(texto: str, indice: int, palavra: str, janela: int = 30) -> bool:
@@ -501,6 +509,12 @@ def extrair_pistas(descricao: str, tipo: str | None = None) -> dict:
     return p
 
 
+_CAMPOS_GATILHO = (
+    "cpf_valido", "cnpj_valido", "situacao_cpf", "idade_max", "situacao_cadastral", "socio_admin_situacao_cpf",
+    "status_conta", "pep", "empresa_idade_anos",
+)  # fmt: skip
+
+
 # Convenções do catálogo: decisão e motivo esperados para cada fato, quando o texto não diz.
 def _decisao_canonica(p: dict) -> tuple[str, str] | None:
     pf = p.get("tipo_cliente") == "PF"
@@ -658,14 +672,29 @@ def combinar(pistas: dict, modelo: dict | None, descricao: str = "") -> dict:
     if p.get("idade_max") is not None and p.get("idade_min") is None and p["idade_max"] < 18:
         p["idade_min"] = min(12, p["idade_max"])
 
+    avisos: list[str] = []
     canonica = _decisao_canonica(p)
+    decisao_modelo = modelo.get("decisao_esperada")
+    so_do_modelo = canonica and not pistas.get("decisao_esperada") and not _decisao_canonica(pistas)
+    if so_do_modelo and decisao_modelo and decisao_modelo != canonica[0]:
+        # a convenção veio só de fatos que o modelo viu e contradiz a decisão do próprio modelo:
+        # o fato é o suspeito (modelos pequenos inventam fatos para preencher campos obrigatórios)
+        for campo in _CAMPOS_GATILHO:
+            if campo in p and campo not in pistas:
+                avisos.append(f"'{campo}: {p.pop(campo)}' descartado: contradiz a decisão do modelo")
+        for prod in p.get("produtos", []):
+            for flag in ("em_atraso", "limite_excedido", "solicitado"):
+                if prod.get(flag) and not any(x.get(flag) for x in pistas.get("produtos", [])):
+                    prod[flag] = False
+                    avisos.append(f"'{prod['tipo']}.{flag}' descartado: contradiz a decisão do modelo")
+        canonica = _decisao_canonica(p)
     if pistas.get("decisao_esperada"):
         decisao = pistas["decisao_esperada"]
         motivo = canonica[1] if canonica and canonica[0] == decisao else modelo.get("motivo_esperado")
     elif canonica:
         decisao, motivo = canonica
     else:
-        decisao = modelo.get("decisao_esperada") or "APROVADO"
+        decisao = decisao_modelo or "APROVADO"
         motivo = modelo.get("motivo_esperado")
     p["decisao_esperada"] = decisao
     if motivo and decisao != "APROVADO":
@@ -674,6 +703,8 @@ def combinar(pistas: dict, modelo: dict | None, descricao: str = "") -> dict:
         p["nome"] = descricao.strip().rstrip(".")[:90] or "Cenário gerado"
     p["id"] = _slug(p["nome"])
     p.setdefault("quantidade", 1)
+    if avisos:
+        p["_avisos"] = avisos
     return p
 
 
@@ -686,6 +717,8 @@ Responda SOMENTE com o JSON. Preencha TODOS os campos:
 - quantidade: o número de registros pedido (1 se não disser).
 - Fatos primeiro, decisão depois: decisao_esperada é o que o sistema deve decidir.
   Documento com dígito verificador errado = ERRO_VALIDACAO. CPF ou CNPJ irregular = RECUSADO.
+- "Situação regular": para CPF é REGULAR; para empresa é ATIVA. Não escolha uma situação irregular
+  (SUSPENSA, INAPTA, BAIXADA, NULA, CANCELADA...) se a descrição não disser isso.
 - motivo_esperado: MAIUSCULAS_COM_UNDERLINE curtas, ou vazio se aprovado.
 """
 
@@ -738,6 +771,16 @@ EXEMPLOS: list[tuple[str, dict]] = [
     for t, pares in _EXEMPLOS_POR_TIPO.items()
     for d, r in pares
 ]
+
+
+_SISTEMA_TIPO = """Classifique o cliente do cenário de teste bancário: "PF" (pessoa física) ou
+"PJ" (empresa de qualquer tipo: loja, comércio, startup, MEI, indústria, prestador de serviço...).
+Responda só com o JSON."""
+_SCHEMA_TIPO = {
+    "type": "object",
+    "properties": {"tipo_cliente": {"type": "string", "enum": ["PF", "PJ"]}},
+    "required": ["tipo_cliente"],
+}
 
 
 def _mensagens(descricao: str, tipo: str) -> list[dict]:
@@ -828,7 +871,7 @@ def _extrair_json(texto: str) -> dict:
     return json.loads(texto[inicio : fim + 1])
 
 
-def _chamar(config: ConfigIA, mensagens: list[dict], schema: dict) -> dict:
+def _chamar(config: ConfigIA, mensagens: list[dict], schema: dict, sistema: str = SISTEMA) -> dict:
     """Chama o provedor e devolve o plano (dict). Levanta ErroIA com mensagens acionáveis."""
     try:
         if config.provedor == "ollama":
@@ -836,7 +879,7 @@ def _chamar(config: ConfigIA, mensagens: list[dict], schema: dict) -> dict:
                 f"{config.url}/api/chat",
                 {
                     "model": config.modelo,
-                    "messages": [{"role": "system", "content": SISTEMA}, *mensagens],
+                    "messages": [{"role": "system", "content": sistema}, *mensagens],
                     "format": schema,
                     "stream": False,
                     "options": {"temperature": config.temperatura, "num_predict": 1200},
@@ -855,7 +898,7 @@ def _chamar(config: ConfigIA, mensagens: list[dict], schema: dict) -> dict:
                     "model": config.modelo,
                     "max_tokens": 2048,
                     "temperature": config.temperatura,
-                    "system": SISTEMA,
+                    "system": sistema,
                     "messages": mensagens,
                     "tools": [
                         {
@@ -881,7 +924,7 @@ def _chamar(config: ConfigIA, mensagens: list[dict], schema: dict) -> dict:
         corpo = {
             "model": config.modelo,
             "temperature": config.temperatura,
-            "messages": [{"role": "system", "content": SISTEMA}, *mensagens],
+            "messages": [{"role": "system", "content": sistema}, *mensagens],
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {"name": "plano_cenario", "schema": schema},
@@ -938,7 +981,9 @@ class ResultadoIA:
 
 
 def _montar_resultado(plano: dict, descricao: str) -> tuple[str, dict, list[str]]:
+    avisos_combinacao = plano.pop("_avisos", [])
     spec, avisos = plano_para_spec(plano, descricao)
+    avisos = avisos_combinacao + avisos
     erros = validar_spec(spec)
     if erros:
         raise ErroIA("; ".join(erros))
@@ -955,16 +1000,25 @@ def criar_cenario(descricao: str, config: ConfigIA | None = None, *, usar_modelo
     """
     if not descricao or not descricao.strip():
         raise ErroIA("Descreva o cenário que você quer gerar.")
-    tipo = inferir_tipo(descricao)
-    pistas = extrair_pistas(descricao, tipo)
+    tipo, certeza = inferir_tipo_com_certeza(descricao)
     inicio = time.perf_counter()
+    if usar_modelo:
+        config = config or config_do_ambiente()
+        if not certeza:
+            # nenhuma palavra deixa claro se é pessoa ou empresa: pergunta ao modelo (chamada curta)
+            try:
+                mensagens_tipo = [{"role": "user", "content": descricao.strip()}]
+                tipo = _chamar(config, mensagens_tipo, _SCHEMA_TIPO, _SISTEMA_TIPO).get("tipo_cliente", tipo)
+            except _RespostaInvalida:
+                pass
+            tipo = tipo if tipo in ("PF", "PJ") else "PF"
+    pistas = extrair_pistas(descricao, tipo)
 
     if not usar_modelo:
         plano = combinar(pistas, None, descricao)
         texto, spec, avisos = _montar_resultado(plano, descricao)
         return ResultadoIA(texto, spec, plano, 0, round(time.perf_counter() - inicio, 3), avisos, "só regras", pistas)
 
-    config = config or config_do_ambiente()
     schema = schema_resposta(tipo)
     mensagens = _mensagens(descricao, tipo)
     ultimo_erro = ""

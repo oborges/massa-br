@@ -24,8 +24,9 @@ descrição ─┬─► regras: fatos literais ("inapta", "alfanumérico", "MEI
            └─► modelo: JSON com todos os campos obrigatórios (schema PF ou PJ) ──────────────┘
 ```
 
-1. **Tipo de cliente.** PF ou PJ é decidido pelas palavras da descrição, e o modelo recebe
-   um schema só com os campos daquele tipo.
+1. **Tipo de cliente.** PF ou PJ é decidido pelas palavras da descrição ("empresa", "MEI",
+   "CPF", "40 anos"...). Quando nenhuma palavra deixa claro ("padaria", "startup"), o modelo
+   decide numa chamada curta. Depois, o modelo recebe um schema só com os campos daquele tipo.
 2. **Pistas literais.** Regras extraem do texto os fatos escritos com todas as letras:
    situação cadastral, formato do CNPJ, porte, idades, quantidade, produtos e decisão.
 3. **Modelo.** Ele preenche **todos** os campos, com o valor `nao_informado` disponível, e os
@@ -35,6 +36,9 @@ descrição ─┬─► regras: fatos literais ("inapta", "alfanumérico", "MEI
 4. **Combinação.** Para os fatos vale a pista do texto, depois o modelo e depois o padrão.
    Para a decisão vale o que o texto diz, depois a convenção do catálogo para aqueles fatos
    (CPF de titular falecido é `RECUSADO`, DV inválido é `ERRO_VALIDACAO`...), depois o modelo.
+   Uma exceção protege contra fatos inventados: se um fato que **só o modelo** viu leva a uma
+   decisão diferente da que o próprio modelo deu, o fato é descartado (com aviso) e vale a
+   decisão do modelo.
 5. **Validação.** O cenário passa pelo mesmo validador do catálogo. Se o modelo devolver algo
    ilegível, o massa-br pede de novo (até 3 tentativas).
 
@@ -149,8 +153,18 @@ python scripts/avaliar_ia.py --provedor anthropic
 ```
 
 A pergunta que importa é **quanto o modelo acrescenta às regras no conjunto de validação**.
-Hoje, só as regras acertam 82% dos campos de validação; as falhas são paráfrases como "último
-dígito trocado" ou "startup criada mês passado".
+
+### Histórico de medições (campos corretos)
+
+| Data | Versão | Conjunto | Só regras | Regras + `granite4:micro` |
+|---|---|---|---|---|
+| 17/12/2026 | 1ª, só modelo | desenvolvimento | — | 56% (modelo sozinho) |
+| 17/12/2026 | híbrida | validação v1 (16) | 82% | **92%** · mediana 3,0 s |
+| 17/12/2026 | híbrida + tipo pelo modelo + fatos só do modelo | validação v2 (16) | 85% | *a medir* |
+
+A validação v1 revelou dois problemas de arquitetura (tipo de cliente sem chance de correção
+e fato inventado pelo modelo virando decisão). Depois da correção ela deixou de ser neutra, e
+por isso a v2 foi escrita **antes** das correções (veja o histórico do git).
 
 Achou uma descrição que erra? Adicione o caso em `scripts/avaliacao_ia.yaml` (desenvolvimento)
 e abra um pull request. Para manter a validação honesta, escreva casos novos de validação sem
