@@ -42,7 +42,7 @@ código. Com ele você:
 - roda o catálogo inteiro contra uma **API de abertura de conta de exemplo**, que tem
   versões com defeitos de propósito, ou contra **a sua própria API**.
 
-Um **roteiro guiado** com 8 casos de uso conduz a exploração.
+Um **roteiro guiado** com 9 casos de uso conduz a exploração.
 
 | Sistema | Como iniciar |
 |---|---|
@@ -79,6 +79,9 @@ massa-br cnpj -n 3 --formatado                   # CNPJs alfanuméricos avulsos
 massa-br cnpj --numerico --filial                # numérico, de filial
 massa-br cpf --invalido                          # CPF com DV errado (teste negativo)
 massa-br checar 12.ABC.345/01DE-35 529.982.247-25
+
+# descreva em português e o massa-br cria o cenário (sem IA; com IA opcional, fica melhor)
+massa-br criar "3 empresas com CNPJ alfanumérico em situação inapta, recusadas" -o inapta.yaml
 ```
 
 Use `--seed` e `--data-referencia AAAA-MM-DD` para gerar **exatamente** a mesma massa em
@@ -140,6 +143,13 @@ uma faixa (`limite: {min: 1000, max: 5000}`, com `casas: 2` para decimais).
 
 **Herança:** `herda` faz merge profundo; mapeamentos são mesclados, listas são substituídas.
 
+**Autocomplete e validação no editor:** o formato tem um [JSON Schema](schema/cenario.schema.json).
+No VS Code, com a extensão YAML da Red Hat, coloque na primeira linha do cenário:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oborges/massa-br/main/schema/cenario.schema.json
+```
+
 <details>
 <summary><b>Referência de campos</b></summary>
 
@@ -153,6 +163,22 @@ uma faixa (`limite: {min: 1000, max: 5000}`, com `casas: 2` para decimais).
 | `resultado_esperado` | `decisao` (APROVADO, RECUSADO, PENDENTE, EM_ANALISE, ERRO_VALIDACAO), `motivo` e campos livres |
 
 </details>
+
+## Cenários em linguagem natural
+
+Em vez de escrever o YAML, descreva a situação em português:
+
+```bash
+massa-br criar "MEI com CNPJ alfanumérico e empréstimo em atraso pedindo novo crédito" -o mei-atraso.yaml
+```
+
+**Funciona sem IA:** regras leem os fatos da descrição, na hora e offline (cerca de 84% dos
+campos certos nos testes). **Com IA opcional, fica melhor:** com o modelo local
+`ibm/granite4:tiny-h` (Ollama, gratuito), cerca de 93%. Também funciona com a API da
+Anthropic ou qualquer API compatível com OpenAI. Em qualquer caso, **o modelo escreve só a
+especificação, nunca os dados.**
+
+A IA não adiciona dependências. Configuração, modelos e medições: **[docs/ia.md](docs/ia.md)**.
 
 ## Formatos de saída
 
@@ -229,8 +255,7 @@ alfanuméricos gerados recebem data de abertura a partir de 01/07/2026.
 
 ## Roadmap
 
-- [ ] **Cenário em linguagem natural**: descreva em português e um LLM gera o YAML do cenário
-  (o LLM monta a especificação, nunca os dados)
+- [x] **Cenário em linguagem natural**: regras por padrão; IA opcional com Ollama local, Anthropic ou API compatível com OpenAI
 - [ ] **Mascaramento LGPD** de extrações de produção, preservando formato, DV e consistência
   entre tabelas
 - [ ] Provider para o Faker (`fake.cnpj_alfanumerico()`)

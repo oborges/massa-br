@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   testes:
     runs-on: ubuntu-latest
@@ -22,6 +26,8 @@ jobs:
       - run: pytest -q
       - name: Validar catálogo e exemplos
         run: massa-br validar src/massa_br/catalogo/*.yaml exemplos/*.yaml
+      - name: Schema publicado em dia
+        run: massa-br schema | diff - schema/cenario.schema.json
 
   action:
     runs-on: ubuntu-latest

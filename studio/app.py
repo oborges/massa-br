@@ -74,6 +74,11 @@ class PedidoChecagem(BaseModel):
     documentos: list[str]
 
 
+class PedidoIA(BaseModel):
+    descricao: str = Field(..., min_length=3, max_length=2000)
+    modelo: str | None = Field(None, description="sobrescreve MASSA_BR_IA_MODELO")
+
+
 # ------------------------------------------------------------------ helpers
 
 
@@ -277,6 +282,37 @@ def explicar_cnpj(cnpj: str) -> dict:
         "valido": informado == calculado if informado else None,
         "formatado": doc.formatar_cnpj(base + calculado),
         "etapas": etapas,
+    }
+
+
+# ---------------------------------------------------------- IA (opcional)
+
+
+@app.get("/api/ia/status", tags=["IA (opcional)"])
+def ia_status() -> dict:
+    """Mostra o provedor configurado (variáveis MASSA_BR_IA_*) e se ele está pronto."""
+    from massa_br import ia
+
+    return ia.status()
+
+
+@app.post("/api/ia/criar", tags=["IA (opcional)"])
+def ia_criar(p: PedidoIA) -> dict:
+    """Cria um cenário YAML a partir de uma descrição em português."""
+    from massa_br import ia
+
+    try:
+        r = ia.criar_cenario(p.descricao, ia.config_do_ambiente(modelo=p.modelo))
+    except ia.ErroIA as exc:
+        raise HTTPException(422, str(exc)) from exc
+    origem = "regras do massa-br" if r.tentativas == 0 else "IA"
+    return {
+        "yaml": f"# Gerado por {origem} a partir da descrição. Revise antes de versionar.\n" + r.yaml,
+        "avisos": r.avisos,
+        "tentativas": r.tentativas,
+        "segundos": r.segundos,
+        "config": r.config,
+        "plano": r.plano,
     }
 
 

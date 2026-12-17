@@ -125,6 +125,62 @@ def _cmd_checar(args: argparse.Namespace) -> int:
     return 1 if falhas else 0
 
 
+def _cmd_schema(args: argparse.Namespace) -> int:
+    from .schema import schema_json
+
+    texto = schema_json()
+    if args.saida:
+        Path(args.saida).write_text(texto, encoding="utf-8")
+        print(f"gravado {args.saida}", file=sys.stderr)
+    else:
+        sys.stdout.write(texto)
+    return 0
+
+
+def _cmd_criar(args: argparse.Namespace) -> int:
+    from . import ia
+
+    config = ia.config_do_ambiente(provedor=args.provedor, modelo=args.modelo, url=args.url)
+    if args.status:
+        s = ia.status(config)
+        alvo = (
+            "regras (sem IA)" if s.get("provedor") == "regras" else f"{s.get('provedor', '-')} · {s.get('modelo', '-')}"
+        )
+        print(f"{'pronto' if s['disponivel'] else 'indisponível'}: {alvo}")
+        print(s["mensagem"])
+        return 0 if s["disponivel"] else 1
+    descricao = " ".join(args.descricao).strip()
+    if not descricao:
+        print('Descreva o cenário entre aspas. Ex.: massa-br criar "3 MEIs com CNPJ alfanumérico"', file=sys.stderr)
+        return 2
+    print(f"• Gerando com {config.descricao()}…", file=sys.stderr)
+    try:
+        r = ia.criar_cenario(descricao, config)
+    except ia.ErroIA as exc:
+        print(f"erro: {exc}", file=sys.stderr)
+        return 1
+    for aviso in r.avisos:
+        print(f"aviso: {aviso}", file=sys.stderr)
+    if config.usa_modelo:
+        print(
+            f"• Cenário válido em {r.segundos}s ({r.tentativas} tentativa(s)). Revise antes de usar.", file=sys.stderr
+        )
+    else:
+        print(
+            "• Cenário criado só com regras. Revise antes de usar; com um modelo configurado a leitura", file=sys.stderr
+        )
+        print("  de paráfrases melhora (veja docs/ia.md).", file=sys.stderr)
+    origem = "IA" if config.usa_modelo else "regras do massa-br"
+    texto = f"# Gerado por {origem} a partir da descrição abaixo. Revise antes de versionar.\n" + r.yaml
+    if args.saida:
+        Path(args.saida).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.saida).write_text(texto, encoding="utf-8")
+        print(f"gravado {args.saida}", file=sys.stderr)
+    else:
+        sys.stdout.write(texto)
+    return 0
+
+
 def _extras(args: argparse.Namespace) -> list[Path]:
     return [Path(args.diretorio)] if getattr(args, "diretorio", None) else []
 
@@ -184,6 +240,27 @@ def criar_parser() -> argparse.ArgumentParser:
     sp.add_argument("--formatado", action="store_true")
     sp.add_argument("--invalido", action="store_true", help="gera com dígito verificador errado")
     sp.set_defaults(func=_cmd_cnpj)
+
+    sp = sub.add_parser("schema", help="imprime o JSON Schema dos cenários (para editores)")
+    sp.add_argument("-o", "--saida", help="arquivo de saída")
+    sp.set_defaults(func=_cmd_schema)
+
+    sp = sub.add_parser(
+        "criar",
+        help="cria um cenário a partir de uma descrição em português (IA opcional)",
+        description="Cria um cenário YAML a partir de uma descrição. Sem configuração, usa só regras (sem IA). "
+        "Para usar um modelo: MASSA_BR_IA_PROVEDOR (ollama, anthropic, openai), MASSA_BR_IA_MODELO, "
+        "MASSA_BR_IA_URL e a chave de API, quando houver. Veja docs/ia.md.",
+    )
+    sp.add_argument("descricao", nargs="*", help="descrição do cenário, entre aspas")
+    sp.add_argument("-o", "--saida", help="arquivo .yaml de saída (padrão: saída padrão)")
+    sp.add_argument(
+        "--provedor", choices=["regras", "ollama", "anthropic", "openai"], help="sobrescreve MASSA_BR_IA_PROVEDOR"
+    )
+    sp.add_argument("--modelo", help="sobrescreve MASSA_BR_IA_MODELO")
+    sp.add_argument("--url", help="sobrescreve MASSA_BR_IA_URL")
+    sp.add_argument("--status", action="store_true", help="só verifica se o provedor está pronto")
+    sp.set_defaults(func=_cmd_criar)
 
     sp = sub.add_parser("checar", help="valida CPFs e CNPJs (numéricos ou alfanuméricos)")
     sp.add_argument("documentos", nargs="+")

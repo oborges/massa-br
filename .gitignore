@@ -19,3 +19,6 @@ massa/
 massa-csv/
 *.sql
 !exemplos/*.sql
+
+# resultados de avaliação de modelos
+resultado*.json

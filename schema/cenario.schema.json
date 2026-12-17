@@ -1,0 +1,978 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/oborges/massa-br/main/schema/cenario.schema.json",
+  "title": "Cenário massa-br",
+  "description": "Cenário de teste declarativo do massa-br. Veja https://github.com/oborges/massa-br",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "Identificador kebab-case"
+    },
+    "nome": {
+      "type": "string"
+    },
+    "descricao": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "herda": {
+      "type": "string",
+      "description": "id de outro cenário (merge profundo; listas são substituídas)"
+    },
+    "quantidade": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "cliente": {
+      "type": "object",
+      "properties": {
+        "tipo": {
+          "enum": [
+            "PF",
+            "PJ"
+          ]
+        },
+        "nome": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "idade": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1
+            },
+            {
+              "$ref": "#/$defs/faixa"
+            }
+          ],
+          "description": "Idade em anos (ex.: 30 ou {min: 18, max: 25})"
+        },
+        "cpf": {
+          "enum": [
+            "valido",
+            "invalido"
+          ],
+          "description": "invalido gera DV errado (teste negativo)"
+        },
+        "situacao_cpf": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "REGULAR",
+                "SUSPENSA",
+                "PENDENTE_REGULARIZACAO",
+                "CANCELADA",
+                "NULA",
+                "TITULAR_FALECIDO"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "REGULAR",
+                  "SUSPENSA",
+                  "PENDENTE_REGULARIZACAO",
+                  "CANCELADA",
+                  "NULA",
+                  "TITULAR_FALECIDO"
+                ]
+              },
+              "minItems": 1
+            }
+          ],
+          "description": "Situação cadastral do CPF na Receita"
+        },
+        "renda_mensal": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 1
+            },
+            {
+              "$ref": "#/$defs/faixa"
+            }
+          ],
+          "description": "Renda mensal em reais"
+        },
+        "pep": {
+          "type": "boolean",
+          "description": "Pessoa exposta politicamente"
+        },
+        "estado_civil": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "profissao": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "razao_social": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "nome_fantasia": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "cnpj": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "alfanumerico",
+                    "numerico",
+                    "qualquer"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "alfanumerico",
+                      "numerico",
+                      "qualquer"
+                    ]
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "Formato do CNPJ"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "formato": {
+                  "enum": [
+                    "alfanumerico",
+                    "numerico",
+                    "qualquer"
+                  ]
+                },
+                "valido": {
+                  "type": "boolean",
+                  "description": "false gera DV errado"
+                },
+                "filial": {
+                  "type": "boolean",
+                  "description": "ordem de estabelecimento diferente de 0001"
+                },
+                "ordem": {
+                  "type": "string",
+                  "pattern": "^[0-9A-Za-z]{4}$"
+                }
+              }
+            }
+          ],
+          "description": "alfanumerico | numerico | qualquer, ou {formato, valido, filial, ordem}"
+        },
+        "porte": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "MEI",
+                "ME",
+                "EPP",
+                "DEMAIS"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "MEI",
+                  "ME",
+                  "EPP",
+                  "DEMAIS"
+                ]
+              },
+              "minItems": 1
+            }
+          ],
+          "description": "Porte da empresa"
+        },
+        "situacao_cadastral": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ATIVA",
+                "SUSPENSA",
+                "INAPTA",
+                "BAIXADA",
+                "NULA"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "ATIVA",
+                  "SUSPENSA",
+                  "INAPTA",
+                  "BAIXADA",
+                  "NULA"
+                ]
+              },
+              "minItems": 1
+            }
+          ],
+          "description": "Situação cadastral do CNPJ"
+        },
+        "idade_empresa_anos": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1
+            },
+            {
+              "$ref": "#/$defs/faixa"
+            }
+          ],
+          "description": "Anos desde a abertura"
+        },
+        "capital_social": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 1
+            },
+            {
+              "$ref": "#/$defs/faixa"
+            }
+          ],
+          "description": "Capital social em reais"
+        },
+        "faturamento_anual": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 1
+            },
+            {
+              "$ref": "#/$defs/faixa"
+            }
+          ],
+          "description": "Faturamento anual em reais"
+        },
+        "cnae": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "socios": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "$ref": "#/$defs/faixa"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ]
+                  },
+                  "idade": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "integer"
+                        },
+                        "minItems": 1
+                      },
+                      {
+                        "$ref": "#/$defs/faixa"
+                      }
+                    ],
+                    "description": "Idade em anos (ex.: 30 ou {min: 18, max: 25})"
+                  },
+                  "cpf": {
+                    "enum": [
+                      "valido",
+                      "invalido"
+                    ],
+                    "description": "invalido gera DV errado (teste negativo)"
+                  },
+                  "situacao_cpf": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "REGULAR",
+                          "SUSPENSA",
+                          "PENDENTE_REGULARIZACAO",
+                          "CANCELADA",
+                          "NULA",
+                          "TITULAR_FALECIDO"
+                        ]
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "REGULAR",
+                            "SUSPENSA",
+                            "PENDENTE_REGULARIZACAO",
+                            "CANCELADA",
+                            "NULA",
+                            "TITULAR_FALECIDO"
+                          ]
+                        },
+                        "minItems": 1
+                      }
+                    ],
+                    "description": "Situação cadastral do CPF na Receita"
+                  },
+                  "renda_mensal": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 1
+                      },
+                      {
+                        "$ref": "#/$defs/faixa"
+                      }
+                    ],
+                    "description": "Renda mensal em reais"
+                  },
+                  "pep": {
+                    "type": "boolean",
+                    "description": "Pessoa exposta politicamente"
+                  },
+                  "estado_civil": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ]
+                  },
+                  "profissao": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ]
+                  },
+                  "administrador": {
+                    "type": "boolean"
+                  },
+                  "participacao_percentual": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              }
+            }
+          ],
+          "description": "Número de sócios, faixa ou lista de especificações de sócio"
+        }
+      },
+      "description": "Pessoa física (tipo: PF) ou jurídica (tipo: PJ). Campos extras são copiados."
+    },
+    "conta": {
+      "anyOf": [
+        {
+          "const": false
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tipo": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "corrente",
+                    "poupanca",
+                    "pagamento"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "corrente",
+                      "poupanca",
+                      "pagamento"
+                    ]
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "Tipo de conta"
+            },
+            "status": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "ATIVA",
+                    "BLOQUEADA",
+                    "ENCERRADA",
+                    "PENDENTE_DOCUMENTACAO",
+                    "PENDENTE_ANALISE"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "ATIVA",
+                      "BLOQUEADA",
+                      "ENCERRADA",
+                      "PENDENTE_DOCUMENTACAO",
+                      "PENDENTE_ANALISE"
+                    ]
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "Status da conta"
+            },
+            "motivo_bloqueio": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "saldo": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "$ref": "#/$defs/faixa"
+                }
+              ],
+              "description": "Saldo"
+            },
+            "limite_cheque_especial": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "$ref": "#/$defs/faixa"
+                }
+              ],
+              "description": "Limite do cheque especial"
+            },
+            "agencia": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          }
+        }
+      ],
+      "description": "Omitida = conta corrente padrão; false = sem conta"
+    },
+    "produtos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tipo"
+        ],
+        "properties": {
+          "tipo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cartao_credito",
+                  "emprestimo",
+                  "investimento",
+                  "chave_pix"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Tipos com gerador: cartao_credito, emprestimo, investimento, chave_pix. Outros aceitam campos livres."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            ]
+          },
+          "limite": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 1
+              },
+              {
+                "$ref": "#/$defs/faixa"
+              }
+            ],
+            "description": "Limite do cartão"
+          },
+          "utilizado": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 1
+              },
+              {
+                "$ref": "#/$defs/faixa"
+              }
+            ],
+            "description": "Valor utilizado do cartão"
+          },
+          "bandeira": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            ]
+          },
+          "modalidade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            ]
+          },
+          "valor_contratado": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 1
+              },
+              {
+                "$ref": "#/$defs/faixa"
+              }
+            ],
+            "description": "Valor do empréstimo"
+          },
+          "parcelas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1
+              },
+              {
+                "$ref": "#/$defs/faixa"
+              }
+            ],
+            "description": "Número de parcelas"
+          },
+          "parcelas_pagas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1
+              },
+              {
+                "$ref": "#/$defs/faixa"
+              }
+            ],
+            "description": "Parcelas pagas"
+          },
+          "parcelas_em_atraso": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1
+              },
+              {
+                "$ref": "#/$defs/faixa"
+              }
+            ],
+            "description": "Parcelas em atraso"
+          },
+          "taxa_mensal_percentual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 1
+              },
+              {
+                "$ref": "#/$defs/faixa"
+              }
+            ],
+            "description": "Taxa mensal (%)"
+          },
+          "ativo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            ]
+          },
+          "valor_aplicado": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 1
+              },
+              {
+                "$ref": "#/$defs/faixa"
+              }
+            ],
+            "description": "Valor aplicado"
+          },
+          "tipo_chave": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CPF",
+                  "CNPJ",
+                  "EMAIL",
+                  "TELEFONE",
+                  "ALEATORIA"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "CPF",
+                    "CNPJ",
+                    "EMAIL",
+                    "TELEFONE",
+                    "ALEATORIA"
+                  ]
+                },
+                "minItems": 1
+              }
+            ],
+            "description": "Tipo da chave Pix"
+          }
+        }
+      }
+    },
+    "eventos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tipo"
+        ],
+        "properties": {
+          "tipo": {
+            "type": "string"
+          },
+          "dias_atras": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1
+              },
+              {
+                "$ref": "#/$defs/faixa"
+              }
+            ],
+            "description": "Dias atrás"
+          }
+        }
+      }
+    },
+    "resultado_esperado": {
+      "type": "object",
+      "properties": {
+        "decisao": {
+          "enum": [
+            "APROVADO",
+            "RECUSADO",
+            "PENDENTE",
+            "EM_ANALISE",
+            "ERRO_VALIDACAO"
+          ]
+        },
+        "motivo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "faixa": {
+      "type": "object",
+      "required": [
+        "min",
+        "max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "casas": {
+          "type": "integer"
+        }
+      },
+      "description": "Faixa sorteada: {min, max} e, opcionalmente, casas decimais"
+    }
+  }
+}

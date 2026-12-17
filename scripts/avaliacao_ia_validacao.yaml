@@ -1,0 +1,35 @@
+# Conjunto de validação v2: escrito em 17/12/2026 ANTES das correções da versão híbrida,
+# sem rodar regras ou modelo nestes casos. Use só para medir; nunca ajuste regras ou prompt
+# olhando estes casos (casos para ajuste vão em avaliacao_ia.yaml).
+- descricao: três aposentados com CPF regular abrindo conta corrente
+  esperado: {tipo_cliente: PF, quantidade: 3, situacao_cpf: REGULAR, conta: corrente, decisao_esperada: APROVADO}
+- descricao: titular já falecido, a família tentando movimentar a conta
+  esperado: {tipo_cliente: PF, situacao_cpf: TITULAR_FALECIDO, decisao_esperada: RECUSADO}
+- descricao: menina de 13 anos
+  esperado: {tipo_cliente: PF, idade_max: 13, decisao_esperada: RECUSADO}
+- descricao: cliente com dívida atrasada no crediário pedindo cartão
+  esperado: {tipo_cliente: PF, decisao_esperada: RECUSADO}
+- descricao: pessoa politicamente exposta, renda de 50 mil, quer investir
+  esperado: {tipo_cliente: PF, pep: true, decisao_esperada: EM_ANALISE}
+- descricao: erro de digitação no CPF do cliente, o DV não confere
+  esperado: {tipo_cliente: PF, cpf_valido: false, decisao_esperada: ERRO_VALIDACAO}
+- descricao: cliente com fatura do cartão muito acima do limite contratado
+  esperado: {tipo_cliente: PF, decisao_esperada: RECUSADO, produtos.0.tipo: cartao_credito, produtos.0.limite_excedido: true}
+- descricao: padaria com CNPJ alfanumérico abrindo conta
+  esperado: {tipo_cliente: PJ, cnpj_formato: alfanumerico, decisao_esperada: APROVADO}
+- descricao: restaurante sem CNPJ ativo, inscrição suspensa
+  esperado: {tipo_cliente: PJ, situacao_cadastral: SUSPENSA, decisao_esperada: RECUSADO}
+- descricao: 10 microempresas de São Paulo com CNPJ numérico
+  esperado: {tipo_cliente: PJ, quantidade: 10, porte: ME, cnpj_formato: numerico}
+- descricao: consultoria ltda cujo sócio-gerente tem CPF cancelado
+  esperado: {tipo_cliente: PJ, socio_admin_situacao_cpf: CANCELADA, decisao_esperada: PENDENTE}
+- descricao: comércio que abriu esta semana e quer crédito para estoque
+  esperado: {tipo_cliente: PJ, empresa_idade_anos: 0, decisao_esperada: EM_ANALISE, produtos.0.tipo: emprestimo}
+- descricao: filial nova de uma rede de farmácias, CNPJ com letras
+  esperado: {tipo_cliente: PJ, filial: true, cnpj_formato: alfanumerico}
+- descricao: conta de empresa travada depois de um ataque de phishing
+  esperado: {tipo_cliente: PJ, status_conta: BLOQUEADA, decisao_esperada: RECUSADO}
+- descricao: MEI de manicure abrindo conta pagamento, CNPJ antigo
+  esperado: {tipo_cliente: PJ, porte: MEI, conta: pagamento, cnpj_formato: numerico, decisao_esperada: APROVADO}
+- descricao: empresa com CNPJ inválido por dígito verificador, formato antigo
+  esperado: {tipo_cliente: PJ, cnpj_valido: false, cnpj_formato: numerico, decisao_esperada: ERRO_VALIDACAO}

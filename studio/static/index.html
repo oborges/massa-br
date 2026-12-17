@@ -119,8 +119,8 @@
 <!-- ============================================================ ROTEIRO -->
 <section class="aba ativa" id="aba-roteiro">
   <h2>Roteiro guiado</h2>
-  <p class="sub">Oito casos de uso, do mais simples ao mais completo. Cada botão <b>“Fazer agora”</b> abre a tela certa com tudo preenchido; você só executa e observa.</p>
-  <div class="progresso"><b id="prog-txt">0 de 8</b><div class="barra"><i id="prog-bar" style="width:0"></i></div></div>
+  <p class="sub">Nove casos de uso, do mais simples ao mais completo. Cada botão <b>“Fazer agora”</b> abre a tela certa com tudo preenchido; você só executa e observa.</p>
+  <div class="progresso"><b id="prog-txt">0 de 9</b><div class="barra"><i id="prog-bar" style="width:0"></i></div></div>
   <div class="casos" id="casos"></div>
 </section>
 
@@ -208,6 +208,19 @@
 <section class="aba" id="aba-editor">
   <h2>Editor de cenários</h2>
   <p class="sub">Escreva um cenário em YAML. Use <code>herda:</code> para partir de um cenário do catálogo e mudar só o que precisa.</p>
+  <div class="card" id="e-ia" style="margin-bottom:18px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <h3 style="margin:0">Descrever em português <span class="tag neutro">IA opcional</span></h3>
+      <span id="e-ia-status" style="margin-left:auto;font-size:12.5px;color:var(--muted)">verificando…</span>
+    </div>
+    <p style="margin:6px 0 0;color:var(--muted)">Descreva a situação e o massa-br monta o cenário. Funciona sem IA (regras) e fica melhor com um modelo configurado. O modelo escreve só a especificação; os dados continuam vindo do gerador.</p>
+    <div class="linha" style="margin-top:10px;align-items:flex-start">
+      <textarea id="e-ia-texto" rows="2" style="font-family:inherit;font-size:14px" placeholder="Ex.: 3 empresas com CNPJ alfanumérico em situação inapta; a abertura deve ser recusada"></textarea>
+      <button class="b" id="e-ia-btn" style="flex:none" onclick="gerarComIA()">Gerar YAML com IA</button>
+    </div>
+    <div class="chips" style="margin-top:8px" id="e-ia-ideias"></div>
+    <div id="e-ia-saida" style="margin-top:10px"></div>
+  </div>
   <div class="grid" style="grid-template-columns:1fr 1fr">
     <div class="card">
       <label>Modelo</label>
@@ -309,6 +322,7 @@ async function iniciar() {
   $("#t-tag").innerHTML = tags.map(t => `<option>${t}</option>`).join("");
   desenharLista();
   carregarModelo();
+  verificarIA();
   desenharRoteiro();
   alvoMudou();
 }
@@ -540,6 +554,50 @@ async function testarDoEditor() {
   } catch (e) { erro("#e-saida", e); }
 }
 
+// ------------------------------------------------------------------ IA
+const IDEIAS = [
+  "3 empresas com CNPJ alfanumérico em situação inapta; a abertura deve ser recusada",
+  "cliente PF de 17 anos tentando abrir conta, deve ser recusado",
+  "MEI com CNPJ alfanumérico e empréstimo em atraso pedindo novo crédito",
+  "5 pessoas expostas politicamente com renda acima de 30 mil; vai para análise",
+];
+let IA = {disponivel: false};
+async function verificarIA() {
+  $("#e-ia-ideias").innerHTML = IDEIAS.map((t, i) => `<span class="chip" onclick="$('#e-ia-texto').value=IDEIAS[${i}]">${esc(t)}</span>`).join("");
+  try { IA = await api("/api/ia/status"); } catch (e) { IA = {disponivel: false, mensagem: e.message}; }
+  $("#e-ia-status").innerHTML = !IA.disponivel
+    ? `<span class="bad">●</span> provedor de IA indisponível`
+    : IA.provedor === "regras"
+      ? `<span class="ok">●</span> só regras (sem IA) · <a href="#" onclick="$('#e-ia-saida').innerHTML=ajudaIA('Com um modelo configurado, paráfrases são entendidas melhor.');return false">usar um modelo?</a>`
+      : `<span class="ok">●</span> ${esc(IA.provedor)} · ${esc(IA.modelo)}`;
+  $("#e-ia-btn").textContent = IA.provedor === "regras" ? "Gerar YAML" : "Gerar YAML com IA";
+}
+function ajudaIA(msg) {
+  return `<div class="aviso"><b>A IA é opcional.</b> ${esc(msg || "")}<br>
+    <b>Local e gratuito (Ollama):</b> instale em <a href="https://ollama.com" target="_blank">ollama.com</a>, rode
+    <code>ollama pull ibm/granite4:tiny-h</code> e inicie o Studio com <code>MASSA_BR_IA_PROVEDOR=ollama</code>.<br>
+    <b>API:</b> antes de iniciar o Studio, defina <code>MASSA_BR_IA_PROVEDOR=anthropic</code> e <code>ANTHROPIC_API_KEY</code>,
+    ou <code>MASSA_BR_IA_PROVEDOR=openai</code>, <code>MASSA_BR_IA_URL</code>, <code>MASSA_BR_IA_MODELO</code> e <code>OPENAI_API_KEY</code>.
+    Detalhes em <code>docs/ia.md</code>.</div>`;
+}
+async function gerarComIA() {
+  const texto = $("#e-ia-texto").value.trim();
+  if (!texto) return $("#e-ia-saida").innerHTML = `<div class="aviso">Descreva o cenário primeiro (ou clique numa das ideias).</div>`;
+  if (!IA.disponivel) { await verificarIA(); if (!IA.disponivel) return $("#e-ia-saida").innerHTML = ajudaIA(IA.mensagem); }
+  $("#e-ia-btn").disabled = true;
+  $("#e-ia-saida").innerHTML = IA.provedor === "regras" ? `<span class="spin"></span> Gerando…` : `<span class="spin"></span> Gerando com ${esc(IA.modelo)}… modelos locais podem levar alguns segundos.`;
+  try {
+    const r = await api("/api/ia/criar", {descricao: texto});
+    $("#e-yaml").value = r.yaml;
+    $("#e-ia-saida").innerHTML = `<div class="info" style="background:var(--ok-bg);border-color:#a8dcbd;color:var(--ok)">
+      Cenário gerado ${r.tentativas ? `em ${r.segundos}s com ${esc(r.config)}` : "só com regras (sem IA)"}. Ele foi para o editor abaixo: <b>revise</b> e teste.</div>
+      ${r.avisos.length ? `<div class="aviso" style="margin-top:8px">${r.avisos.map(esc).join("<br>")}</div>` : ""}`;
+    validarYaml(); destacar("#e-yaml");
+  } catch (e) {
+    $("#e-ia-saida").innerHTML = /Ollama|ANTHROPIC|MASSA_BR_IA|chave/.test(e.message) ? ajudaIA(e.message) : `<div class="erro">${esc(e.message)}</div>`;
+  } finally { $("#e-ia-btn").disabled = false; }
+}
+
 // ----------------------------------------------------------- DOCUMENTOS
 async function gerarDocs() {
   const t = $("#d-tipo").value;
@@ -644,6 +702,14 @@ const ROTEIRO = [
              "Consulte: <code>sqlite3 massa.db \"select cenario, decisao_esperada, count(*) from casos_teste group by 1,2\"</code>"],
     observar: "São 6 tabelas ligadas por ids: <code>casos_teste</code>, <code>clientes</code>, <code>socios</code>, <code>contas</code>, <code>produtos</code>, <code>eventos</code>. O mesmo SQL roda no PostgreSQL.",
     fazer() { mostrarAba("gerar"); selecionarCenarios(CENARIOS.filter(c => c.tags.includes("cnpj-alfanumerico")).map(c => c.id)); $("#g-qtd").value = 5; $("#g-seed").value = 42; gerarMassa(); } },
+  { titulo: "Descreva o cenário em português", onde: "Editor de cenários",
+    objetivo: "Criar um cenário sem escrever YAML, com ou sem IA.",
+    passos: ["<b>Fazer agora</b> abre o Editor com uma descrição pronta. Clique em <b>Gerar YAML</b>: sem nada instalado, regras leem os fatos da descrição.",
+             "Revise o YAML gerado e experimente outras descrições (clique nas ideias abaixo do campo).",
+             "Opcional: com o <a href='https://ollama.com' target='_blank'>Ollama</a> e <code>ollama pull ibm/granite4:tiny-h</code> (ou uma API), paráfrases são entendidas melhor. Veja <code>docs/ia.md</code>.",
+             "Clique em <b>Testar contra a API de exemplo</b> para ver o cenário em ação."],
+    observar: "Só com regras, cerca de 84% dos campos saem certos; com o Granite 4 Tiny, cerca de 93% (docs/ia.md). Em qualquer caso, os dados vêm do gerador, nunca do modelo.",
+    fazer() { mostrarAba("editor"); $("#e-ia-texto").value = IDEIAS[0]; verificarIA(); destacar("#e-ia"); window.scrollTo({top:0}); } },
 ];
 function feitos() { try { return JSON.parse(localStorage.getItem("massa-roteiro") || "[]"); } catch { return []; } }
 function marcarFeito(i, v) {
