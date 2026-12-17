@@ -1,0 +1,35 @@
+# Conjunto de validação v1 (HISTÓRICO). Foi usado para medir a versão híbrida em 17/12/2026
+# (regras: 82% dos campos; regras + granite4:micro: 92%). Dois problemas de arquitetura achados
+# aqui foram corrigidos depois, então ele não é mais neutro: o número que vale é o da v2.
+- descricao: quero 4 correntistas cujo CPF foi cancelado pela Receita
+  esperado: {tipo_cliente: PF, quantidade: 4, situacao_cpf: CANCELADA, decisao_esperada: RECUSADO}
+- descricao: um adolescente de 15 anos querendo uma conta
+  esperado: {tipo_cliente: PF, idade_max: 15, decisao_esperada: RECUSADO}
+- descricao: senhor aposentado de 72 anos com aplicação em LCI, tudo certo
+  esperado: {tipo_cliente: PF, idade_min: 72, decisao_esperada: APROVADO, produtos.0.tipo: investimento}
+- descricao: político (PEP) pedindo abertura de conta corrente
+  esperado: {tipo_cliente: PF, pep: true, conta: corrente, decisao_esperada: EM_ANALISE}
+- descricao: correntista que ultrapassou o limite do cartão
+  esperado: {tipo_cliente: PF, decisao_esperada: RECUSADO, produtos.0.tipo: cartao_credito, produtos.0.limite_excedido: true}
+- descricao: pessoa inadimplente no consignado querendo mais um empréstimo
+  esperado: {tipo_cliente: PF, decisao_esperada: RECUSADO, produtos.0.tipo: emprestimo, produtos.0.em_atraso: true}
+- descricao: informar um CPF com o último dígito trocado no cadastro
+  esperado: {tipo_cliente: PF, cpf_valido: false, decisao_esperada: ERRO_VALIDACAO}
+- descricao: duas lojas (pessoa jurídica) com CNPJ que tem letras, situação regular
+  esperado: {tipo_cliente: PJ, quantidade: 2, cnpj_formato: alfanumerico, decisao_esperada: APROVADO}
+- descricao: microempreendedor individual cuja inscrição foi baixada
+  esperado: {tipo_cliente: PJ, porte: MEI, situacao_cadastral: BAIXADA, decisao_esperada: RECUSADO}
+- descricao: S.A. de grande porte com 5 sócios e CNPJ tradicional
+  esperado: {tipo_cliente: PJ, porte: DEMAIS, num_socios: 5, cnpj_formato: numerico}
+- descricao: empresa cujo administrador está com CPF suspenso, documentação pendente
+  esperado: {tipo_cliente: PJ, socio_admin_situacao_cpf: SUSPENSA, decisao_esperada: PENDENTE}
+- descricao: CNPJ no formato novo mas com DV errado digitado no formulário
+  esperado: {tipo_cliente: PJ, cnpj_formato: alfanumerico, cnpj_valido: false, decisao_esperada: ERRO_VALIDACAO}
+- descricao: startup criada mês passado solicitando financiamento
+  esperado: {tipo_cliente: PJ, empresa_idade_anos: 0, decisao_esperada: EM_ANALISE, produtos.0.tipo: emprestimo}
+- descricao: empresa inapta por não entregar declarações
+  esperado: {tipo_cliente: PJ, situacao_cadastral: INAPTA, decisao_esperada: RECUSADO}
+- descricao: golpe pelo aplicativo levou ao bloqueio da conta de uma empresa
+  esperado: {tipo_cliente: PJ, status_conta: BLOQUEADA, decisao_esperada: RECUSADO}
+- descricao: oito MEIs abrindo conta digital de pagamento sem nenhuma restrição
+  esperado: {tipo_cliente: PJ, quantidade: 8, porte: MEI, conta: pagamento, decisao_esperada: APROVADO}
