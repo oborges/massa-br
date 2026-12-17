@@ -5,20 +5,35 @@ from __future__ import annotations
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
+import yaml
 
 from massa_br import carregar_yaml, gerar, ia
 from massa_br.cli import main
 
+DESCRICAO_PJ = "duas empresas com CNPJ de letras e cartão corporativo estourado"
+# resposta plana, no formato que o modelo devolve (schema_resposta("PJ"))
 PLANO_OK = {
-    "id": "pj-alfanumerico-cartao-estourado",
     "nome": "Empresa com CNPJ alfanumérico e cartão acima do limite",
-    "tipo_cliente": "PJ",
     "quantidade": 2,
     "cnpj_formato": "alfanumerico",
+    "cnpj_com_digito_errado": False,
+    "filial": False,
     "porte": "EPP",
-    "produtos": [{"tipo": "cartao_credito", "limite_excedido": True, "limite": 20000}],
+    "situacao_cadastral": "nao_informado",
+    "empresa_idade_anos": None,
+    "num_socios": None,
+    "socio_admin_situacao_cpf": "nao_informado",
+    "conta": "nao_informado",
+    "status_conta": "nao_informado",
+    "cartao_acima_do_limite": True,
+    "emprestimo_em_atraso": False,
+    "pede_credito": False,
+    "tem_investimento": False,
+    "tem_chave_pix": False,
+    "suspeita_fraude": False,
     "decisao_esperada": "RECUSADO",
     "motivo_esperado": "LIMITE_EXCEDIDO",
 }
@@ -92,13 +107,13 @@ def _config(sim, provedor="ollama", **extra):
 
 def test_ollama_envia_schema_e_gera_cenario_valido(sim):
     sim.respostas = [PLANO_OK]
-    r = ia.criar_cenario("duas empresas com CNPJ de letras e cartão estourado", _config(sim))
+    r = ia.criar_cenario(DESCRICAO_PJ, _config(sim))
     pedido = sim.pedidos[0]
     assert pedido["path"] == "/api/chat"
     assert pedido["corpo"]["model"] == "ibm/granite4:micro"
-    assert pedido["corpo"]["format"] == ia.PLANO_SCHEMA  # saída restrita ao schema
+    assert pedido["corpo"]["format"] == ia.schema_resposta("PJ")  # saída restrita ao schema do tipo
     assert pedido["corpo"]["options"]["temperature"] == 0
-    assert r.tentativas == 1 and r.spec["id"] == "pj-alfanumerico-cartao-estourado"
+    assert r.tentativas == 1 and r.spec["id"] == "pj-empresa-com-cnpj-alfanumerico-e-cartao-acima-do-limite"
     registros = gerar(carregar_yaml(r.yaml), seed=1)
     assert len(registros) == 2
     cartao = registros[0]["produtos"][0]
@@ -108,12 +123,12 @@ def test_ollama_envia_schema_e_gera_cenario_valido(sim):
 
 def test_anthropic_usa_ferramenta_com_schema(sim):
     sim.respostas = [PLANO_OK]
-    r = ia.criar_cenario("x", _config(sim, "anthropic", chave="sk-teste", modelo="claude-teste"))
+    r = ia.criar_cenario(DESCRICAO_PJ, _config(sim, "anthropic", chave="sk-teste", modelo="claude-teste"))
     pedido = sim.pedidos[0]
     assert pedido["path"] == "/v1/messages"
     assert pedido["headers"]["x-api-key"] == "sk-teste"
     assert pedido["corpo"]["tool_choice"] == {"type": "tool", "name": "definir_plano"}
-    assert pedido["corpo"]["tools"][0]["input_schema"] == ia.PLANO_SCHEMA
+    assert pedido["corpo"]["tools"][0]["input_schema"] == ia.schema_resposta("PJ")
     assert r.spec["cliente"]["tipo"] == "PJ"
 
 
@@ -124,7 +139,7 @@ def test_anthropic_sem_chave():
 
 def test_openai_compativel_com_json_schema(sim):
     sim.respostas = ["```json\n" + json.dumps(PLANO_OK) + "\n```"]  # tolera cercas de código
-    r = ia.criar_cenario("x", _config(sim, "openai", modelo="qualquer", chave="k"))
+    r = ia.criar_cenario(DESCRICAO_PJ, _config(sim, "openai", modelo="qualquer", chave="k"))
     pedido = sim.pedidos[0]
     assert pedido["path"] == "/v1/chat/completions"
     assert pedido["headers"]["authorization"] == "Bearer k"
@@ -144,19 +159,15 @@ def test_openai_exige_modelo():
         ia.criar_cenario("x", ia.ConfigIA(provedor="openai"))
 
 
-def test_corrige_plano_invalido_com_a_mensagem_de_erro(sim):
-    ruim = {**PLANO_OK, "tipo_cliente": "XX"}
-    sim.respostas = [ruim, "isto não é json", PLANO_OK]
-    r = ia.criar_cenario("x", _config(sim))
+def test_pede_de_novo_quando_a_resposta_nao_e_json(sim):
+    sim.respostas = ["isto não é json", "nem isto", PLANO_OK]
+    r = ia.criar_cenario(DESCRICAO_PJ, _config(sim))
     assert r.tentativas == 3
-    ultima = sim.pedidos[-1]["corpo"]["messages"]
-    assert "Corrija" in json.dumps(ultima, ensure_ascii=False) or "Responda só" in json.dumps(
-        ultima, ensure_ascii=False
-    )
+    assert "Responda só com o JSON" in json.dumps(sim.pedidos[-1]["corpo"]["messages"], ensure_ascii=False)
 
 
 def test_desiste_depois_das_tentativas(sim):
-    sim.respostas = ["{}", "{}", "{}"]
+    sim.respostas = ["sem json", "sem json", "sem json"]
     with pytest.raises(ia.ErroIA, match="3 tentativas"):
         ia.criar_cenario("x", _config(sim))
 
@@ -225,6 +236,7 @@ def test_cli_criar(sim, tmp_path, monkeypatch, capsys):
     assert main(["criar", "empresas", "com", "cartão", "estourado", "-o", str(saida)]) == 0
     texto = saida.read_text(encoding="utf-8")
     assert texto.startswith("# Gerado por IA") and "descricao: empresas com cartão estourado" in texto
+    assert "LIMITE_EXCEDIDO" in texto
     assert main(["validar", str(saida)]) == 0
     assert main(["criar", "--status"]) == 0
     monkeypatch.setenv("MASSA_BR_IA_URL", "http://127.0.0.1:9")
@@ -251,10 +263,85 @@ def test_studio_rotas_de_ia(sim, monkeypatch):
     cliente = TestClient(app)
     assert cliente.get("/api/ia/status").json()["disponivel"] is True
     sim.respostas = [PLANO_OK]
-    r = cliente.post("/api/ia/criar", json={"descricao": "empresas com cartão estourado"})
-    assert r.status_code == 200 and "pj-alfanumerico-cartao-estourado" in r.json()["yaml"]
+    r = cliente.post("/api/ia/criar", json={"descricao": DESCRICAO_PJ})
+    assert r.status_code == 200 and "LIMITE_EXCEDIDO" in r.json()["yaml"]
     teste = cliente.post("/api/testes/executar", json={"yaml": r.json()["yaml"], "quantidade": 2, "seed": 1}).json()
     assert teste["falhou"] == 0  # a API de exemplo concorda com o cenário gerado
     monkeypatch.setenv("MASSA_BR_IA_URL", "http://127.0.0.1:9")
     erro = cliente.post("/api/ia/criar", json={"descricao": "qualquer coisa"})
     assert erro.status_code == 422 and "ollama pull" in erro.json()["detail"]
+
+
+# ------------------------------------------------------- regras e combinação
+
+CASOS_DESENVOLVIMENTO = yaml.safe_load(
+    (Path(__file__).resolve().parent.parent / "scripts" / "avaliacao_ia.yaml").read_text(encoding="utf-8")
+)
+
+
+def _campo(plano, caminho):
+    atual = plano
+    for parte in caminho.split("."):
+        if isinstance(atual, list):
+            atual = atual[int(parte)] if parte.isdigit() and int(parte) < len(atual) else None
+        elif isinstance(atual, dict):
+            atual = atual.get(parte)
+    return atual
+
+
+@pytest.mark.parametrize("caso", CASOS_DESENVOLVIMENTO, ids=lambda c: c["descricao"][:50])
+def test_regras_no_conjunto_de_desenvolvimento(caso):
+    """Regressão: as regras sozinhas resolvem o conjunto de desenvolvimento (não o de validação)."""
+    r = ia.criar_cenario(caso["descricao"], usar_modelo=False)
+    erros = {k: _campo(r.plano, k) for k, v in caso["esperado"].items() if _campo(r.plano, k) != v}
+    assert not erros
+
+
+@pytest.mark.parametrize(
+    "descricao, tipo",
+    [
+        ("5 clientes com CPF suspenso", "PF"),
+        ("pessoa física sócia de uma empresa", "PF"),
+        ("MEI abrindo conta", "PJ"),
+        ("20 empresas ME com chave Pix", "PJ"),
+        ("filial com CNPJ alfanumérico", "PJ"),
+    ],
+)
+def test_inferir_tipo(descricao, tipo):
+    assert ia.inferir_tipo(descricao) == tipo
+
+
+def test_pistas_nao_inventam():
+    assert ia.extrair_pistas("um cliente qualquer") == {"tipo_cliente": "PF"}
+
+
+def test_texto_prevalece_sobre_convencao_e_convencao_sobre_modelo():
+    modelo = {"tipo_cliente": "PF", "decisao_esperada": "PENDENTE", "motivo_esperado": "QUALQUER"}
+    # convenção do catálogo vence o modelo quando o texto não diz a decisão
+    p = ia.combinar(ia.extrair_pistas("CPF de titular falecido"), modelo)
+    assert (p["decisao_esperada"], p["motivo_esperado"]) == ("RECUSADO", "TITULAR_FALECIDO")
+    # o que o texto diz vence a convenção
+    p = ia.combinar(ia.extrair_pistas("CPF de titular falecido; deve ficar pendente"), modelo)
+    assert p["decisao_esperada"] == "PENDENTE"
+    # sem texto nem convenção, vale o modelo
+    p = ia.combinar(ia.extrair_pistas("cliente de alto padrão"), {**modelo, "decisao_esperada": "EM_ANALISE"})
+    assert p["decisao_esperada"] == "EM_ANALISE"
+
+
+def test_modelo_completa_o_que_as_regras_nao_pegam():
+    # paráfrase que nenhuma regra cobre: o fato vem do modelo
+    resposta = {"cpf_com_digito_errado": True, "decisao_esperada": "nao_informado", "motivo_esperado": ""}
+    p = ia.combinar(ia.extrair_pistas("CPF com o último dígito trocado"), ia.resposta_para_plano(resposta, "PF"))
+    assert p["cpf_valido"] is False and p["decisao_esperada"] == "ERRO_VALIDACAO"
+
+
+def test_sentinela_vira_ausencia():
+    p = ia.resposta_para_plano({"situacao_cpf": "nao_informado", "idade_min": None, "pep": False}, "PF")
+    assert p == {"tipo_cliente": "PF"}
+
+
+def test_schema_exige_todos_os_campos():
+    for tipo in ("PF", "PJ"):
+        schema = ia.schema_resposta(tipo)
+        assert set(schema["required"]) == set(schema["properties"])
+        assert list(schema["properties"])[-2:] == ["decisao_esperada", "motivo_esperado"]  # fatos antes da decisão

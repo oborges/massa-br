@@ -36,6 +36,11 @@ from .schema import DECISOES, STATUS_CONTA, TIPOS_CHAVE_PIX
 
 __all__ = [
     "PLANO_SCHEMA",
+    "combinar",
+    "extrair_pistas",
+    "inferir_tipo",
+    "resposta_para_plano",
+    "schema_resposta",
     "PROVEDORES",
     "ConfigIA",
     "ErroIA",
@@ -83,7 +88,7 @@ _EVENTO = {
     "required": ["tipo"],
 }
 
-PLANO_SCHEMA: dict[str, Any] = {
+SCHEMA_PLANO: dict[str, Any] = {
     "type": "object",
     "properties": {
         "id": {"type": "string", "description": "kebab-case começando com pf- ou pj-"},
@@ -248,7 +253,9 @@ def plano_para_spec(plano: dict, descricao: str = "") -> tuple[dict, list[str]]:
         eventos.append(evento)
 
     tags = [_slug(t) for t in plano.get("tags") or [] if _slug(t)]
-    for automatica in (tipo.lower(), "gerado-por-ia"):
+    decisao = plano.get("decisao_esperada")
+    natureza = {"APROVADO": "sucesso", "ERRO_VALIDACAO": "validacao-entrada"}.get(decisao, "excecao")
+    for automatica in (tipo.lower(), natureza, "gerado-por-ia"):
         if automatica not in tags:
             tags.append(automatica)
     if (
@@ -289,86 +296,455 @@ def spec_para_yaml(spec: dict) -> str:
     return yaml.safe_dump(spec, allow_unicode=True, sort_keys=False, width=100)
 
 
+# ------------------------------------------------------------------- pistas
+#
+# Abordagem híbrida: fatos literais ("inapta", "alfanumérico", "MEI", "dígito verificador errado")
+# são lidos direto do texto por regras; o modelo cuida do que exige interpretação. Na avaliação
+# com o Granite 4 Micro, o modelo sozinho entendia a descrição mas omitia campos estruturados.
+
+NAO_INFORMADO = "nao_informado"
+_NUMEROS = {
+    "um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7,
+    "oito": 8, "nove": 9, "dez": 10, "vinte": 20, "trinta": 30, "cinquenta": 50, "cem": 100,
+}  # fmt: skip
+_SUBSTANTIVOS = (
+    r"clientes?|pessoas?|empresas?|meis?|mes|epps?|jovens|contas?|registros?|cenarios?|casos?|"
+    r"idosos?|correntistas?|usuarios?|titulares?|filiais|microempresas?|companhias?"
+)
+
+
+def _normalizar(texto: str) -> str:
+    texto = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"\s+", " ", texto)
+
+
+def inferir_tipo(descricao: str) -> str:
+    """PF ou PJ, pelas palavras da descrição (PF quando não há sinal de empresa)."""
+    t = _normalizar(descricao)
+    if re.search(r"\bpessoa fisica\b|\bpf\b", t):
+        return "PF"
+    if re.search(
+        r"\b(empresas?|cnpj|meis?|epps?|microempre\w*|socios?|filia(l|is)|pj|razao social|capital de giro|"
+        r"corporativ\w*|companhias?|ltda|s\.?a\.?)\b",
+        t,
+    ) or re.search(r"\bMEs?\b", descricao):
+        return "PJ"
+    return "PF"
+
+
+def _perto(texto: str, indice: int, palavra: str, janela: int = 30) -> bool:
+    return palavra in texto[max(0, indice - janela) : indice + janela]
+
+
+def extrair_pistas(descricao: str, tipo: str | None = None) -> dict:
+    """Extrai do texto os fatos literais, no formato do plano. Não inventa nada que não esteja escrito."""
+    original = descricao
+    t = _normalizar(descricao)
+    tipo = tipo or inferir_tipo(descricao)
+    p: dict[str, Any] = {"tipo_cliente": tipo}
+
+    # quantidade
+    m = re.search(rf"\b(\d{{1,3}})\s+(?:{_SUBSTANTIVOS})\b", t)
+    if m:
+        p["quantidade"] = int(m.group(1))
+    else:
+        m = re.search(rf"\b({'|'.join(_NUMEROS)})\s+(?:{_SUBSTANTIVOS})\b", t)
+        if m and _NUMEROS[m.group(1)] > 1:
+            p["quantidade"] = _NUMEROS[m.group(1)]
+
+    # idade (PF) ou tempo de empresa (PJ)
+    if tipo == "PF":
+        if m := re.search(r"entre (\d{1,3}) e (\d{1,3}) anos", t):
+            p["idade_min"], p["idade_max"] = int(m.group(1)), int(m.group(2))
+        elif m := re.search(r"(?:completou|fez|faz|acabou de fazer) (\d{1,3})(?: anos)?", t):
+            p["idade_min"] = p["idade_max"] = int(m.group(1))
+        elif m := re.search(r"(?:mais de|acima de) (\d{1,3}) anos", t):
+            p["idade_min"], p["idade_max"] = int(m.group(1)) + 1, max(int(m.group(1)) + 10, 90)
+        elif m := re.search(r"(?:menos de|abaixo de) (\d{1,3}) anos", t):
+            p["idade_min"], p["idade_max"] = 12, int(m.group(1)) - 1
+        elif m := re.search(r"\b(\d{1,3}) anos", t):
+            p["idade_min"] = p["idade_max"] = int(m.group(1))
+        elif re.search(r"menor de idade|\bmenor\b|adolescente", t):
+            p["idade_min"], p["idade_max"] = 12, 17
+        elif re.search(r"\bidos[oa]s?\b", t):
+            p["idade_min"], p["idade_max"] = 65, 90
+    else:
+        if re.search(r"(menos de|ha menos de|com menos de) (um|1) ano|recem[- ]aberta|recem[- ]criada|nova empresa", t):
+            p["empresa_idade_anos"] = 0
+        elif m := re.search(r"(?:empresa|aberta) (?:ha|com) (\d{1,2}) anos", t):
+            p["empresa_idade_anos"] = int(m.group(1))
+
+    # situação do CPF (cliente PF ou sócio da PJ) e do CNPJ
+    situacoes_cpf = [
+        (r"falecid\w*|obito", "TITULAR_FALECIDO"),
+        (r"pendente de regulariza\w*", "PENDENTE_REGULARIZACAO"),
+        (r"cancelad[oa]s?", "CANCELADA"),
+        (r"suspens[oa]s?", "SUSPENSA"),
+        (r"cpf nul[oa]|nul[oa] na receita", "NULA"),
+    ]
+    situacoes_cnpj = [(r"inapt[ao]s?", "INAPTA"), (r"baixad[ao]s?", "BAIXADA"), (r"suspens[ao]s?", "SUSPENSA"),
+                      (r"nul[ao]s?", "NULA"), (r"\bativ[ao]s?\b", "ATIVA")]  # fmt: skip
+    if tipo == "PF":
+        for padrao, valor in situacoes_cpf:
+            if re.search(padrao, t):
+                p["situacao_cpf"] = valor
+                break
+        else:
+            if re.search(r"cpf regular", t):
+                p["situacao_cpf"] = "REGULAR"
+    else:
+        for padrao, valor in situacoes_cpf:
+            m = re.search(padrao, t)
+            if m and (re.search(r"socio", t) or _perto(t, m.start(), "cpf")) and _perto(t, m.start(), "cpf", 40):
+                p["socio_admin_situacao_cpf"] = valor
+                break
+        for padrao, valor in situacoes_cnpj:
+            for m in re.finditer(padrao, t):
+                if valor == "NULA" and _perto(t, m.start(), "cpf", 15):
+                    continue
+                if valor != "ATIVA" and p.get("socio_admin_situacao_cpf") and _perto(t, m.start(), "cpf", 25):
+                    continue
+                if valor == "ATIVA" and _perto(t, m.start(), "conta", 12):
+                    continue
+                p["situacao_cadastral"] = valor
+                break
+            if "situacao_cadastral" in p:
+                break
+        if re.search(r"alfanumeric\w*|com letras|de letras|novo cnpj|novo formato", t):
+            p["cnpj_formato"] = "alfanumerico"
+        elif re.search(r"qualquer formato|formato qualquer|qualquer tipo de cnpj", t):
+            p["cnpj_formato"] = "qualquer"
+        elif re.search(
+            r"numeric\w*|so de numeros|somente numeros|apenas numeros|cnpj antigo|formato antigo|tradicional", t
+        ):
+            p["cnpj_formato"] = "numerico"
+        if re.search(r"\bfilia(l|is)\b", t):
+            p["filial"] = True
+        if re.search(r"\bmeis?\b|microempreendedor", t):
+            p["porte"] = "MEI"
+        elif re.search(r"\bEPPs?\b", original) or "pequeno porte" in t:
+            p["porte"] = "EPP"
+        elif re.search(r"\bMEs?\b", original) or "microempresa" in t:
+            p["porte"] = "ME"
+        elif re.search(r"empresa grande|grande empresa|grande porte|\bs\.?a\.?\b|sociedade anonima", t):
+            p["porte"] = "DEMAIS"
+        if m := re.search(r"(\d{1,2}|" + "|".join(_NUMEROS) + r") socios", t):
+            n = m.group(1)
+            p["num_socios"] = int(n) if n.isdigit() else _NUMEROS[n]
+
+    # documento com dígito verificador errado
+    if re.search(r"(digito|digitos) verificador\w* (errad|invalid|incorret)\w*|\bdv (errad|invalid)\w*|"
+                 r"(cpf|cnpj)( \w+)? invalid\w*|digito errado", t):  # fmt: skip
+        p["cpf_valido" if tipo == "PF" else "cnpj_valido"] = False
+
+    if re.search(r"\bpeps?\b|exposta?s? politicamente|politicamente expost", t):
+        p["pep"] = True
+
+    # conta
+    if re.search(r"poupanca", t):
+        p["conta"] = "poupanca"
+    elif re.search(r"conta (de )?pagamento", t):
+        p["conta"] = "pagamento"
+    elif re.search(r"conta corrente", t):
+        p["conta"] = "corrente"
+    if re.search(r"bloquead\w*", t):
+        p["status_conta"] = "BLOQUEADA"
+    elif re.search(r"encerrad\w*", t):
+        p["status_conta"] = "ENCERRADA"
+
+    # produtos (ordem: crédito, cartão, investimento, Pix)
+    produtos = []
+    atraso = bool(re.search(r"atras\w*|inadimpl\w*", t))
+    pediu = bool(re.search(r"capital de giro|(pede|pedindo|pediu|solicit\w*|quer)( um| uma)?( novo| nova)? "
+                           r"(credito|emprestimo|financiamento)", t))  # fmt: skip
+    if atraso or pediu or "emprestimo" in t:
+        produtos.append({"tipo": "emprestimo", "em_atraso": atraso, "solicitado": pediu and not atraso})
+    if re.search(r"cart(ao|oes)", t):
+        estourou = bool(re.search(r"estourad\w*|acima do limite|limite (excedid|estourad|ultrapassad)\w*|"
+                                  r"excede\w* (o )?limite|ultrapass\w* (o )?limite", t))  # fmt: skip
+        produtos.append({"tipo": "cartao_credito", "limite_excedido": estourou})
+    if re.search(r"investiment\w*|\bcdb\b|\blci\b|\blca\b|tesouro|fundo de", t):
+        produtos.append({"tipo": "investimento"})
+    if re.search(r"chave( |-)?pix", t):
+        chave = next((v for v in TIPOS_CHAVE_PIX if re.search(rf"pix {v.lower()}|chave {v.lower()}", t)), None)
+        produtos.append({"tipo": "chave_pix", **({"tipo_chave": chave} if chave else {})})
+    if produtos:
+        p["produtos"] = produtos
+
+    # eventos
+    if re.search(r"fraud\w*|golpe", t):
+        canal = next(
+            (
+                c
+                for padrao, c in [
+                    (r"\bpix\b", "PIX"),
+                    (r"internet banking", "INTERNET_BANKING"),
+                    (r"\bapp\b|aplicativo", "APP"),
+                ]
+                if re.search(padrao, t)
+            ),
+            None,
+        )
+        p["eventos"] = [{"tipo": "tentativa_fraude", **({"canal": canal} if canal else {}), "dias_atras": 3}]
+
+    # decisão dita no texto (prevalece sobre tudo)
+    for padrao, decisao in [
+        (r"erro de validacao|barrad\w* na validacao|falh\w* na validacao|rejeitad\w* na validacao", "ERRO_VALIDACAO"),
+        (r"(vai|ir|enviad\w*|encaminhad\w*) (para|pra) (a )?analise|em analise|deve ser analisad\w*", "EM_ANALISE"),
+        (r"\bpendente\b(?! de regulariza)|fica pendente|deve ficar pendente", "PENDENTE"),
+        (r"recusad\w*|recusar|recusa\b|negad\w*|negar|barrad\w*|rejeitad\w*|bloquear a abertura", "RECUSADO"),
+        (r"aprovad\w*|aprovar|aprova\b|com sucesso|deve passar|liberad\w*", "APROVADO"),
+    ]:
+        if re.search(padrao, t):
+            p["decisao_esperada"] = decisao
+            break
+    return p
+
+
+# Convenções do catálogo: decisão e motivo esperados para cada fato, quando o texto não diz.
+def _decisao_canonica(p: dict) -> tuple[str, str] | None:
+    pf = p.get("tipo_cliente") == "PF"
+    if p.get("cpf_valido" if pf else "cnpj_valido") is False:
+        return "ERRO_VALIDACAO", "CPF_DV_INVALIDO" if pf else "CNPJ_DV_INVALIDO"
+    if pf:
+        if p.get("situacao_cpf") == "TITULAR_FALECIDO":
+            return "RECUSADO", "TITULAR_FALECIDO"
+        if p.get("situacao_cpf") not in (None, "REGULAR"):
+            return "RECUSADO", "CPF_IRREGULAR"
+        if p.get("idade_max") is not None and p["idade_max"] < 18:
+            return "RECUSADO", "MENOR_SEM_RESPONSAVEL"
+    else:
+        if p.get("situacao_cadastral") not in (None, "ATIVA"):
+            return "RECUSADO", "CNPJ_IRREGULAR"
+        if p.get("socio_admin_situacao_cpf") not in (None, "REGULAR"):
+            return "PENDENTE", "SOCIO_CPF_IRREGULAR"
+    if p.get("status_conta") == "BLOQUEADA":
+        return "RECUSADO", "CONTA_BLOQUEADA"
+    produtos = p.get("produtos") or []
+    if any(x.get("em_atraso") for x in produtos):
+        return "RECUSADO", "INADIMPLENCIA"
+    if any(x.get("limite_excedido") for x in produtos):
+        return "RECUSADO", "LIMITE_EXCEDIDO"
+    if pf and p.get("pep"):
+        return "EM_ANALISE", "DILIGENCIA_REFORCADA_PEP"
+    if not pf and p.get("empresa_idade_anos") == 0 and any(x.get("solicitado") for x in produtos):
+        return "EM_ANALISE", "EMPRESA_SEM_HISTORICO"
+    return None
+
+
+# ------------------------------------------------------- resposta do modelo
+#
+# O modelo responde um JSON plano, com TODOS os campos obrigatórios e o valor "nao_informado"
+# disponível: assim ele precisa considerar cada campo em vez de pular os opcionais. Os fatos
+# vêm antes da decisão, para que ela seja tomada depois de olhar os fatos.
+
+
+def _enum(valores: list[str]) -> dict:
+    return {"type": "string", "enum": [*valores, NAO_INFORMADO]}
+
+
+def _bool(descricao: str) -> dict:
+    return {"type": "boolean", "description": descricao}
+
+
+def schema_resposta(tipo: str) -> dict:
+    """JSON Schema da resposta do modelo para cliente PF ou PJ."""
+    campos: dict[str, Any] = {"nome": {"type": "string", "description": "frase curta que resume o cenário"}}
+    campos["quantidade"] = {"type": "integer", "description": "quantos registros; 1 se não disser"}
+    if tipo == "PF":
+        campos.update(
+            {
+                "idade_min": {"type": ["integer", "null"]},
+                "idade_max": {"type": ["integer", "null"]},
+                "situacao_cpf": _enum(SITUACOES_CPF),
+                "cpf_com_digito_errado": _bool("o texto fala em CPF inválido ou dígito verificador errado"),
+                "pep": _bool("pessoa exposta politicamente"),
+            }
+        )
+    else:
+        campos.update(
+            {
+                "cnpj_formato": _enum(["alfanumerico", "numerico", "qualquer"]),
+                "cnpj_com_digito_errado": _bool("o texto fala em CNPJ inválido ou dígito verificador errado"),
+                "filial": _bool("é uma filial"),
+                "porte": _enum(PORTES),
+                "situacao_cadastral": _enum(SITUACOES_CNPJ),
+                "empresa_idade_anos": {"type": ["integer", "null"]},
+                "num_socios": {"type": ["integer", "null"]},
+                "socio_admin_situacao_cpf": _enum(SITUACOES_CPF),
+            }
+        )
+    campos.update(
+        {
+            "conta": _enum(["corrente", "poupanca", "pagamento"]),
+            "status_conta": _enum(STATUS_CONTA),
+            "cartao_acima_do_limite": _bool("cartão de crédito estourado ou acima do limite"),
+            "emprestimo_em_atraso": _bool("empréstimo com parcelas em atraso ou inadimplência"),
+            "pede_credito": _bool("pede empréstimo, crédito ou capital de giro"),
+            "tem_investimento": _bool("tem investimento (CDB, LCI, fundo...)"),
+            "tem_chave_pix": _bool("tem chave Pix cadastrada"),
+            "suspeita_fraude": _bool("há tentativa ou suspeita de fraude"),
+            "decisao_esperada": _enum(DECISOES),
+            "motivo_esperado": {"type": "string", "description": "MAIUSCULAS_COM_UNDERLINE ou vazio"},
+        }
+    )
+    return {"type": "object", "properties": campos, "required": list(campos)}
+
+
+# Mantido por compatibilidade: schema de uma resposta PJ (o mais completo).
+PLANO_SCHEMA = schema_resposta("PJ")
+
+
+def _sem_sentinela(valor: Any) -> Any:
+    return None if valor in (NAO_INFORMADO, "", "nao informado", "N/A") else valor
+
+
+def resposta_para_plano(resp: dict, tipo: str) -> dict:
+    """Converte a resposta plana do modelo no formato do plano."""
+    p: dict[str, Any] = {"tipo_cliente": tipo}
+    for campo in ("nome", "quantidade", "idade_min", "idade_max", "situacao_cpf", "pep", "cnpj_formato", "filial",
+                  "porte", "situacao_cadastral", "empresa_idade_anos", "num_socios", "socio_admin_situacao_cpf",
+                  "conta", "status_conta", "decisao_esperada", "motivo_esperado"):  # fmt: skip
+        valor = _sem_sentinela(resp.get(campo))
+        if valor is not None and valor is not False:
+            p[campo] = valor
+    if resp.get("cpf_com_digito_errado"):
+        p["cpf_valido"] = False
+    if resp.get("cnpj_com_digito_errado"):
+        p["cnpj_valido"] = False
+    produtos = []
+    if resp.get("emprestimo_em_atraso") or resp.get("pede_credito"):
+        produtos.append(
+            {
+                "tipo": "emprestimo",
+                "em_atraso": bool(resp.get("emprestimo_em_atraso")),
+                "solicitado": bool(resp.get("pede_credito")) and not resp.get("emprestimo_em_atraso"),
+            }
+        )
+    if resp.get("cartao_acima_do_limite"):
+        produtos.append({"tipo": "cartao_credito", "limite_excedido": True})
+    if resp.get("tem_investimento"):
+        produtos.append({"tipo": "investimento"})
+    if resp.get("tem_chave_pix"):
+        produtos.append({"tipo": "chave_pix"})
+    if produtos:
+        p["produtos"] = produtos
+    if resp.get("suspeita_fraude"):
+        p["eventos"] = [{"tipo": "tentativa_fraude", "dias_atras": 3}]
+    return p
+
+
+def combinar(pistas: dict, modelo: dict | None, descricao: str = "") -> dict:
+    """Junta pistas literais e a resposta do modelo e resolve decisão e motivo.
+
+    Precedência dos fatos: pista do texto > modelo > padrão. Decisão: o que o texto diz >
+    convenção do catálogo para os fatos > modelo > APROVADO.
+    """
+    modelo = modelo or {"tipo_cliente": pistas["tipo_cliente"]}
+    p = {k: v for k, v in modelo.items() if k not in ("decisao_esperada", "motivo_esperado")}
+    for chave, valor in pistas.items():
+        if chave == "produtos":
+            por_tipo = {x["tipo"]: x for x in p.get("produtos", [])}
+            for prod in valor:
+                por_tipo[prod["tipo"]] = {**por_tipo.get(prod["tipo"], {}), **{k: v for k, v in prod.items() if v}}
+                por_tipo[prod["tipo"]].setdefault("tipo", prod["tipo"])
+            ordem = [x["tipo"] for x in valor] + [t for t in por_tipo if t not in {x["tipo"] for x in valor}]
+            p["produtos"] = [por_tipo[t] for t in ordem]
+        elif chave == "eventos" and p.get("eventos"):
+            p["eventos"] = [{**p["eventos"][0], **valor[0]}]
+        elif chave != "decisao_esperada":
+            p[chave] = valor
+    # menor de idade: uma idade máxima abaixo de 18 sem mínimo vira uma faixa coerente
+    if p.get("idade_max") is not None and p.get("idade_min") is None and p["idade_max"] < 18:
+        p["idade_min"] = min(12, p["idade_max"])
+
+    canonica = _decisao_canonica(p)
+    if pistas.get("decisao_esperada"):
+        decisao = pistas["decisao_esperada"]
+        motivo = canonica[1] if canonica and canonica[0] == decisao else modelo.get("motivo_esperado")
+    elif canonica:
+        decisao, motivo = canonica
+    else:
+        decisao = modelo.get("decisao_esperada") or "APROVADO"
+        motivo = modelo.get("motivo_esperado")
+    p["decisao_esperada"] = decisao
+    if motivo and decisao != "APROVADO":
+        p["motivo_esperado"] = motivo
+    if not p.get("nome"):
+        p["nome"] = descricao.strip().rstrip(".")[:90] or "Cenário gerado"
+    p["id"] = _slug(p["nome"])
+    p.setdefault("quantidade", 1)
+    return p
+
+
 # -------------------------------------------------------------------- prompt
 
-SISTEMA = f"""Você converte a descrição de um cenário de teste bancário brasileiro em um PLANO JSON.
-Responda SOMENTE com o JSON do plano, seguindo o schema. Não invente campos.
-
-Regras:
-- tipo_cliente: "PF" (pessoa física, CPF) ou "PJ" (empresa, CNPJ, MEI).
-- id: kebab-case começando com "pf-" ou "pj-". nome: frase curta em português.
-- quantidade: quantos registros a pessoa pediu (padrão 1).
-- Preencha só os campos que a descrição pede; omita o resto.
-- PF: idade_min/idade_max, situacao_cpf ({", ".join(SITUACOES_CPF)}), cpf_valido=false para
-  "CPF inválido / dígito errado", pep=true para "pessoa exposta politicamente", renda_min/renda_max.
-- PJ: cnpj_formato ("alfanumerico" se falar em CNPJ com letras/novo CNPJ, "numerico" se falar em CNPJ antigo,
-  "qualquer" se não importar), cnpj_valido=false para "dígito verificador errado", filial=true para filial,
-  porte ({", ".join(PORTES)}), situacao_cadastral ({", ".join(SITUACOES_CNPJ)}), empresa_idade_anos,
-  num_socios, socio_admin_situacao_cpf quando o sócio administrador tiver CPF irregular.
-- conta: "corrente", "poupanca", "pagamento" ou "sem_conta" (quando a conta nem chega a ser aberta).
-  status_conta ({", ".join(STATUS_CONTA)}); motivo_bloqueio quando BLOQUEADA.
-- produtos: cartao_credito (limite_excedido=true quando estourou o limite), emprestimo (em_atraso=true
-  para inadimplência, solicitado=true para pedido de crédito), investimento, chave_pix.
-- eventos: fatos como tentativa_fraude, com canal (APP, PIX, INTERNET_BANKING...) e dias_atras.
-- decisao_esperada: o que o sistema deve decidir ({", ".join(DECISOES)}). Erros de formato ou dígito
-  verificador são ERRO_VALIDACAO. motivo_esperado em MAIUSCULAS_COM_UNDERLINE (ex.: CPF_IRREGULAR).
+SISTEMA = """Você lê a descrição de um cenário de teste bancário brasileiro e preenche um JSON.
+Responda SOMENTE com o JSON. Preencha TODOS os campos:
+- Use "nao_informado" (ou null, false) quando a descrição não falar daquele assunto.
+- Use os valores exatos das listas do schema.
+- quantidade: o número de registros pedido (1 se não disser).
+- Fatos primeiro, decisão depois: decisao_esperada é o que o sistema deve decidir.
+  Documento com dígito verificador errado = ERRO_VALIDACAO. CPF ou CNPJ irregular = RECUSADO.
+- motivo_esperado: MAIUSCULAS_COM_UNDERLINE curtas, ou vazio se aprovado.
 """
 
+_EXEMPLOS_POR_TIPO: dict[str, list[tuple[str, dict]]] = {
+    "PF": [
+        (
+            "5 clientes pessoa física com conta bloqueada por suspeita de fraude após tentativas pelo Pix",
+            {"nome": "Cliente PF com conta bloqueada após tentativas de fraude no Pix", "quantidade": 5,
+             "idade_min": None, "idade_max": None, "situacao_cpf": "nao_informado", "cpf_com_digito_errado": False,
+             "pep": False, "conta": "nao_informado", "status_conta": "BLOQUEADA", "cartao_acima_do_limite": False,
+             "emprestimo_em_atraso": False, "pede_credito": False, "tem_investimento": False, "tem_chave_pix": False,
+             "suspeita_fraude": True, "decisao_esperada": "RECUSADO", "motivo_esperado": "CONTA_BLOQUEADA"},
+        ),
+        (
+            "cliente de 16 anos com CPF suspenso tentando abrir poupança",
+            {"nome": "Menor de idade com CPF suspenso tenta abrir poupança", "quantidade": 1,
+             "idade_min": 16, "idade_max": 16, "situacao_cpf": "SUSPENSA", "cpf_com_digito_errado": False,
+             "pep": False, "conta": "poupanca", "status_conta": "nao_informado", "cartao_acima_do_limite": False,
+             "emprestimo_em_atraso": False, "pede_credito": False, "tem_investimento": False, "tem_chave_pix": False,
+             "suspeita_fraude": False, "decisao_esperada": "RECUSADO", "motivo_esperado": "CPF_IRREGULAR"},
+        ),
+    ],
+    "PJ": [
+        (
+            "empresa com o novo CNPJ com letras, sócio administrador com CPF suspenso; abertura fica pendente",
+            {"nome": "Empresa com CNPJ alfanumérico e sócio administrador com CPF suspenso", "quantidade": 1,
+             "cnpj_formato": "alfanumerico", "cnpj_com_digito_errado": False, "filial": False, "porte": "nao_informado",
+             "situacao_cadastral": "nao_informado", "empresa_idade_anos": None, "num_socios": 2,
+             "socio_admin_situacao_cpf": "SUSPENSA", "conta": "nao_informado", "status_conta": "PENDENTE_DOCUMENTACAO",
+             "cartao_acima_do_limite": False, "emprestimo_em_atraso": False, "pede_credito": False,
+             "tem_investimento": False, "tem_chave_pix": False, "suspeita_fraude": False,
+             "decisao_esperada": "PENDENTE", "motivo_esperado": "SOCIO_CPF_IRREGULAR"},
+        ),
+        (
+            "3 MEIs com CNPJ numérico e situação inapta abrindo conta de pagamento",
+            {"nome": "MEI com CNPJ numérico inapto tenta abrir conta de pagamento", "quantidade": 3,
+             "cnpj_formato": "numerico", "cnpj_com_digito_errado": False, "filial": False, "porte": "MEI",
+             "situacao_cadastral": "INAPTA", "empresa_idade_anos": None, "num_socios": 1,
+             "socio_admin_situacao_cpf": "nao_informado", "conta": "pagamento", "status_conta": "nao_informado",
+             "cartao_acima_do_limite": False, "emprestimo_em_atraso": False, "pede_credito": False,
+             "tem_investimento": False, "tem_chave_pix": False, "suspeita_fraude": False,
+             "decisao_esperada": "RECUSADO", "motivo_esperado": "CNPJ_IRREGULAR"},
+        ),
+    ],
+}  # fmt: skip
+
+# Exemplos no formato do plano (usados nos testes e na documentação).
 EXEMPLOS: list[tuple[str, dict]] = [
-    (
-        "5 clientes pessoa física com conta bloqueada por suspeita de fraude após tentativas pelo Pix",
-        {
-            "id": "pf-conta-bloqueada-fraude-pix",
-            "nome": "Cliente PF com conta bloqueada após tentativas de fraude no Pix",
-            "tipo_cliente": "PF",
-            "quantidade": 5,
-            "status_conta": "BLOQUEADA",
-            "motivo_bloqueio": "SUSPEITA_FRAUDE",
-            "eventos": [{"tipo": "tentativa_fraude", "canal": "PIX", "dias_atras": 2}],
-            "decisao_esperada": "RECUSADO",
-            "motivo_esperado": "CONTA_BLOQUEADA",
-            "tags": ["fraude", "conta"],
-        },
-    ),
-    (
-        "empresa com o novo CNPJ com letras, sócio administrador com CPF suspenso; abertura fica pendente",
-        {
-            "id": "pj-alfanumerico-socio-suspenso",
-            "nome": "Empresa com CNPJ alfanumérico e sócio administrador com CPF suspenso",
-            "tipo_cliente": "PJ",
-            "quantidade": 1,
-            "cnpj_formato": "alfanumerico",
-            "num_socios": 2,
-            "socio_admin_situacao_cpf": "SUSPENSA",
-            "status_conta": "PENDENTE_DOCUMENTACAO",
-            "decisao_esperada": "PENDENTE",
-            "motivo_esperado": "SOCIO_CPF_IRREGULAR",
-            "tags": ["socios", "abertura-conta"],
-        },
-    ),
-    (
-        "3 MEIs com CNPJ numérico abrindo conta de pagamento, deve aprovar",
-        {
-            "id": "pj-mei-numerico-conta-pagamento",
-            "nome": "MEI com CNPJ numérico abre conta de pagamento",
-            "tipo_cliente": "PJ",
-            "quantidade": 3,
-            "cnpj_formato": "numerico",
-            "porte": "MEI",
-            "num_socios": 1,
-            "conta": "pagamento",
-            "decisao_esperada": "APROVADO",
-            "tags": ["mei", "abertura-conta", "sucesso"],
-        },
-    ),
+    (d, combinar(extrair_pistas(d, t), resposta_para_plano(r, t), d))
+    for t, pares in _EXEMPLOS_POR_TIPO.items()
+    for d, r in pares
 ]
 
 
-def _mensagens(descricao: str) -> list[dict]:
+def _mensagens(descricao: str, tipo: str) -> list[dict]:
     msgs: list[dict] = []
-    for pergunta, plano in EXEMPLOS:
+    for pergunta, resposta in _EXEMPLOS_POR_TIPO[tipo]:
         msgs.append({"role": "user", "content": pergunta})
-        msgs.append({"role": "assistant", "content": json.dumps(plano, ensure_ascii=False)})
+        msgs.append({"role": "assistant", "content": json.dumps(resposta, ensure_ascii=False)})
     msgs.append({"role": "user", "content": descricao.strip()})
     return msgs
 
@@ -452,7 +828,7 @@ def _extrair_json(texto: str) -> dict:
     return json.loads(texto[inicio : fim + 1])
 
 
-def _chamar(config: ConfigIA, mensagens: list[dict]) -> dict:
+def _chamar(config: ConfigIA, mensagens: list[dict], schema: dict) -> dict:
     """Chama o provedor e devolve o plano (dict). Levanta ErroIA com mensagens acionáveis."""
     try:
         if config.provedor == "ollama":
@@ -461,7 +837,7 @@ def _chamar(config: ConfigIA, mensagens: list[dict]) -> dict:
                 {
                     "model": config.modelo,
                     "messages": [{"role": "system", "content": SISTEMA}, *mensagens],
-                    "format": PLANO_SCHEMA,
+                    "format": schema,
                     "stream": False,
                     "options": {"temperature": config.temperatura, "num_predict": 1200},
                 },
@@ -485,7 +861,7 @@ def _chamar(config: ConfigIA, mensagens: list[dict]) -> dict:
                         {
                             "name": "definir_plano",
                             "description": "Registra o plano do cenário de teste.",
-                            "input_schema": PLANO_SCHEMA,
+                            "input_schema": schema,
                         }
                     ],
                     "tool_choice": {"type": "tool", "name": "definir_plano"},
@@ -508,7 +884,7 @@ def _chamar(config: ConfigIA, mensagens: list[dict]) -> dict:
             "messages": [{"role": "system", "content": SISTEMA}, *mensagens],
             "response_format": {
                 "type": "json_schema",
-                "json_schema": {"name": "plano_cenario", "schema": PLANO_SCHEMA},
+                "json_schema": {"name": "plano_cenario", "schema": schema},
             },
         }
         try:
@@ -519,7 +895,7 @@ def _chamar(config: ConfigIA, mensagens: list[dict]) -> dict:
                 raise
             # servidor sem suporte a json_schema: cai para modo JSON simples
             corpo["response_format"] = {"type": "json_object"}
-            corpo["messages"][0]["content"] += "\nSchema do plano:\n" + json.dumps(PLANO_SCHEMA, ensure_ascii=False)
+            corpo["messages"][0]["content"] += "\nSchema do plano:\n" + json.dumps(schema, ensure_ascii=False)
             resp = _post(f"{config.url}/chat/completions", corpo, cabecalhos, config.timeout)
         return _extrair_json(resp["choices"][0]["message"]["content"])
 
@@ -557,37 +933,58 @@ class ResultadoIA:
     segundos: float
     avisos: list[str] = field(default_factory=list)
     config: str = ""
+    pistas: dict = field(default_factory=dict)
+    resposta_modelo: dict | None = None
 
 
-def criar_cenario(descricao: str, config: ConfigIA | None = None) -> ResultadoIA:
-    """Gera um cenário YAML validado a partir de uma descrição em português."""
+def _montar_resultado(plano: dict, descricao: str) -> tuple[str, dict, list[str]]:
+    spec, avisos = plano_para_spec(plano, descricao)
+    erros = validar_spec(spec)
+    if erros:
+        raise ErroIA("; ".join(erros))
+    texto = spec_para_yaml(spec)
+    carregar_yaml(texto, origem="ia")  # garante que o motor aceita o cenário
+    return texto, spec, avisos
+
+
+def criar_cenario(descricao: str, config: ConfigIA | None = None, *, usar_modelo: bool = True) -> ResultadoIA:
+    """Gera um cenário YAML validado a partir de uma descrição em português.
+
+    Com ``usar_modelo=False`` usa só as regras (pistas literais e convenções do catálogo),
+    sem chamar nenhum modelo: útil como linha de base na avaliação.
+    """
     if not descricao or not descricao.strip():
         raise ErroIA("Descreva o cenário que você quer gerar.")
-    config = config or config_do_ambiente()
-    mensagens = _mensagens(descricao)
+    tipo = inferir_tipo(descricao)
+    pistas = extrair_pistas(descricao, tipo)
     inicio = time.perf_counter()
+
+    if not usar_modelo:
+        plano = combinar(pistas, None, descricao)
+        texto, spec, avisos = _montar_resultado(plano, descricao)
+        return ResultadoIA(texto, spec, plano, 0, round(time.perf_counter() - inicio, 3), avisos, "só regras", pistas)
+
+    config = config or config_do_ambiente()
+    schema = schema_resposta(tipo)
+    mensagens = _mensagens(descricao, tipo)
     ultimo_erro = ""
     for tentativa in range(1, config.tentativas + 1):
         try:
-            plano = _chamar(config, mensagens)
+            resposta = _chamar(config, mensagens, schema)
         except _RespostaInvalida as exc:
-            ultimo_erro = f"resposta não é um plano JSON válido: {exc}"
+            ultimo_erro = f"resposta não é um JSON válido: {exc}"
             mensagens.append(
                 {"role": "user", "content": f"Sua resposta não pôde ser lida ({exc}). Responda só com o JSON."}
             )
             continue
         try:
-            spec, avisos = plano_para_spec(plano, descricao)
-            erros = validar_spec(spec)
-            if erros:
-                raise ErroIA("; ".join(erros))
-            texto = spec_para_yaml(spec)
-            carregar_yaml(texto, origem="ia")  # garante que o motor aceita o cenário
+            plano = combinar(pistas, resposta_para_plano(resposta, tipo), descricao)
+            texto, spec, avisos = _montar_resultado(plano, descricao)
         except (ErroIA, CenarioInvalido, ValueError, TypeError) as exc:
             ultimo_erro = str(exc)
-            mensagens.append({"role": "assistant", "content": json.dumps(plano, ensure_ascii=False)})
+            mensagens.append({"role": "assistant", "content": json.dumps(resposta, ensure_ascii=False)})
             mensagens.append(
-                {"role": "user", "content": f"Esse plano tem problemas: {exc}. Corrija e responda só com o JSON."}
+                {"role": "user", "content": f"Essa resposta tem problemas: {exc}. Corrija e responda só com o JSON."}
             )
             continue
         return ResultadoIA(
@@ -598,6 +995,8 @@ def criar_cenario(descricao: str, config: ConfigIA | None = None) -> ResultadoIA
             segundos=round(time.perf_counter() - inicio, 2),
             avisos=avisos,
             config=config.descricao(),
+            pistas=pistas,
+            resposta_modelo=resposta,
         )
     raise ErroIA(f"O modelo não produziu um cenário válido em {config.tentativas} tentativas: {ultimo_erro}")
 

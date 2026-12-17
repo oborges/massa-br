@@ -15,20 +15,37 @@ gravado inapta.yaml
 
 ## Como funciona
 
+A geração é **híbrida**: regras para o que está escrito literalmente, modelo para o que exige
+interpretação.
+
 ```
-descrição ──► modelo preenche um PLANO ──► massa-br converte ──► valida ──► cenário YAML
-   (você)        (JSON com listas            (código                  │
-                  fechadas de valores)        determinístico)         └─ se houver erro, volta para o
-                                                                         modelo corrigir (até 3 tentativas)
+descrição ─┬─► regras: fatos literais ("inapta", "alfanumérico", "MEI", "dígito errado"...) ──┐
+           │                                                                                 ├─► plano ─► valida ─► YAML
+           └─► modelo: JSON com todos os campos obrigatórios (schema PF ou PJ) ──────────────┘
 ```
+
+1. **Tipo de cliente.** PF ou PJ é decidido pelas palavras da descrição, e o modelo recebe
+   um schema só com os campos daquele tipo.
+2. **Pistas literais.** Regras extraem do texto os fatos escritos com todas as letras:
+   situação cadastral, formato do CNPJ, porte, idades, quantidade, produtos e decisão.
+3. **Modelo.** Ele preenche **todos** os campos, com o valor `nao_informado` disponível, e os
+   fatos vêm antes da decisão. O schema vai para o provedor, que restringe a geração a ele:
+   no Ollama pelo campo `format`, na Anthropic por *tool use* e nas APIs compatíveis com OpenAI
+   por `response_format`.
+4. **Combinação.** Para os fatos vale a pista do texto, depois o modelo e depois o padrão.
+   Para a decisão vale o que o texto diz, depois a convenção do catálogo para aqueles fatos
+   (CPF de titular falecido é `RECUSADO`, DV inválido é `ERRO_VALIDACAO`...), depois o modelo.
+5. **Validação.** O cenário passa pelo mesmo validador do catálogo. Se o modelo devolver algo
+   ilegível, o massa-br pede de novo (até 3 tentativas).
+
+Princípios:
 
 - **O modelo escreve só a especificação, nunca os dados.** CPFs, CNPJs, nomes e valores
   continuam vindo do gerador: sintéticos, com DV correto e reproduzíveis por semente.
-- **Feito para modelos pequenos.** Em vez de pedir o YAML completo, o massa-br pede um plano
-  raso, com valores restritos a listas fechadas (`situacao_cpf: SUSPENSA`, `cnpj_formato:
-  alfanumerico`) e flags simples (`limite_excedido: true`). O schema do plano vai para o
-  provedor, que restringe a geração a ele: no Ollama pelo campo `format`, na Anthropic por
-  *tool use* e nas APIs compatíveis com OpenAI por `response_format`.
+- **Por que híbrido?** Na primeira avaliação com o Granite 4 Micro, o modelo entendia a
+  descrição (o `id` e o `motivo` que ele escrevia estavam certos), mas pulava os campos
+  opcionais: só 56% dos campos certos. As regras cobrem o literal, e o modelo cuida das
+  paráfrases que nenhuma regra prevê.
 - **Sempre revise.** O cenário gerado é um rascunho: confira o `resultado_esperado` antes de
   versionar. O arquivo sai com um comentário dizendo que foi gerado por IA e a tag `gerado-por-ia`.
 
@@ -116,17 +133,28 @@ print(resultado.avisos)  # campos ignorados, se houver
 
 ## Avaliando um modelo
 
-`scripts/avaliar_ia.py` roda 30 descrições (`scripts/avaliacao_ia.yaml`) e mede quantos
-cenários saem válidos e quantos campos o modelo acertou:
+`scripts/avaliar_ia.py` mede quantos cenários saem válidos e quantos campos foram acertados,
+em dois conjuntos de casos:
+
+| Conjunto | Arquivo | Uso |
+|---|---|---|
+| desenvolvimento | `scripts/avaliacao_ia.yaml` (30 casos) | ajustar prompt e regras |
+| **validação** | `scripts/avaliacao_ia_validacao.yaml` (16 casos) | **só medir**: frases novas, nunca usadas para ajustar |
 
 ```bash
-python scripts/avaliar_ia.py                                   # Ollama + Granite 4 Micro
-python scripts/avaliar_ia.py --modelo ibm/granite4:1b
-python scripts/avaliar_ia.py --provedor anthropic --casos 10
+python scripts/avaliar_ia.py --sem-modelo                      # linha de base: só as regras
+python scripts/avaliar_ia.py                                   # regras + Ollama/Granite 4 Micro
+python scripts/avaliar_ia.py --modelo ibm/granite4:1b --json resultado.json
+python scripts/avaliar_ia.py --provedor anthropic
 ```
 
-Achou uma descrição que o modelo erra? Adicione o caso em `scripts/avaliacao_ia.yaml` e abra
-um pull request: é assim que o prompt melhora.
+A pergunta que importa é **quanto o modelo acrescenta às regras no conjunto de validação**.
+Hoje, só as regras acertam 82% dos campos de validação; as falhas são paráfrases como "último
+dígito trocado" ou "startup criada mês passado".
+
+Achou uma descrição que erra? Adicione o caso em `scripts/avaliacao_ia.yaml` (desenvolvimento)
+e abra um pull request. Para manter a validação honesta, escreva casos novos de validação sem
+olhar as regras e não ajuste nada a partir deles.
 
 ## Privacidade
 

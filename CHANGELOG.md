@@ -10,7 +10,11 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
   "Descrever em português" no Studio. Provedores Ollama (local, padrão `ibm/granite4:micro`),
   Anthropic e APIs compatíveis com OpenAI, sem dependências extras. O modelo preenche um plano
   restrito por schema; o massa-br converte, valida e pede correção quando necessário.
-- `scripts/avaliar_ia.py` com 30 casos para medir modelos.
+- Geração híbrida: regras extraem fatos literais da descrição, o modelo preenche um schema
+  por tipo de cliente com todos os campos obrigatórios, e a decisão segue o texto ou as
+  convenções do catálogo.
+- `scripts/avaliar_ia.py` com conjuntos de desenvolvimento (30 casos) e validação (16 casos)
+  e o modo `--sem-modelo` como linha de base.
 - JSON Schema dos cenários (`schema/cenario.schema.json` e `massa-br schema`) para
   autocomplete e validação em editores.
 - Roteiro guiado do Studio: caso 9, cenário em linguagem natural.
