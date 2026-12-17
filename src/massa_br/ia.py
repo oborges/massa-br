@@ -12,7 +12,8 @@ Provedores (variável ``MASSA_BR_IA_PROVEDOR``):
 
 - ``regras`` (padrão): sem modelo nenhum. Regras extraem os fatos literais da descrição; é
   instantâneo e funciona offline.
-- ``ollama``: local, gratuito, nada sai da máquina. Modelo padrão ``ibm/granite4:micro``.
+- ``ollama``: local, gratuito, nada sai da máquina. Modelo padrão ``ibm/granite4:tiny-h``
+  (o ``ibm/granite4:micro`` é a opção mais leve).
 - ``anthropic``: API da Anthropic (``ANTHROPIC_API_KEY``).
 - ``openai``: qualquer API compatível com OpenAI (OpenAI, Azure, vLLM, LM Studio, OpenRouter...),
   com ``MASSA_BR_IA_URL`` e ``MASSA_BR_IA_MODELO``.
@@ -57,7 +58,7 @@ __all__ = [
 PROVEDORES = ("regras", "ollama", "anthropic", "openai")
 PADROES = {
     "regras": {"modelo": "", "url": ""},
-    "ollama": {"modelo": "ibm/granite4:micro", "url": "http://localhost:11434"},
+    "ollama": {"modelo": "ibm/granite4:tiny-h", "url": "http://localhost:11434"},
     "anthropic": {"modelo": "claude-haiku-5-5", "url": "https://api.anthropic.com"},
     "openai": {"modelo": "", "url": "https://api.openai.com/v1"},
 }

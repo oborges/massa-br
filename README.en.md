@@ -90,7 +90,7 @@ Docker, needing only Python 3.10+. See [studio/README.md](studio/README.md) (Por
 `massa-br criar "3 companies with alphanumeric CNPJ, inactive at Receita, must be rejected"` asks a
 language model to fill a small, enum-constrained plan, which massa-br converts and validates
 into a scenario. The model writes the spec, never the data. It runs locally with Ollama
-(default `ibm/granite4:micro`, ~2 GB), or with the Anthropic API or any OpenAI-compatible API.
+(default `ibm/granite4:tiny-h`, 4.2 GB; `ibm/granite4:micro` is the lighter option), or with the Anthropic API or any OpenAI-compatible API.
 Fully optional, with no extra dependencies. See [docs/ia.md](docs/ia.md) (Portuguese).
 
 ## Roadmap

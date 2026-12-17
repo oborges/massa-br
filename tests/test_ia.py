@@ -45,7 +45,7 @@ class Simulador:
     def __init__(self) -> None:
         self.respostas: list = []  # planos (dict), texto cru (str) ou (codigo, corpo)
         self.pedidos: list[dict] = []
-        self.modelos = ["ibm/granite4:micro"]
+        self.modelos = ["ibm/granite4:tiny-h"]
         sim = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -110,7 +110,7 @@ def test_ollama_envia_schema_e_gera_cenario_valido(sim):
     r = ia.criar_cenario(DESCRICAO_PJ, _config(sim))
     pedido = sim.pedidos[0]
     assert pedido["path"] == "/api/chat"
-    assert pedido["corpo"]["model"] == "ibm/granite4:micro"
+    assert pedido["corpo"]["model"] == "ibm/granite4:tiny-h"
     assert pedido["corpo"]["format"] == ia.schema_resposta("PJ")  # saída restrita ao schema do tipo
     assert pedido["corpo"]["options"]["temperature"] == 0
     assert r.tentativas == 1 and r.spec["id"] == "pj-empresa-com-cnpj-alfanumerico-e-cartao-acima-do-limite"
@@ -173,7 +173,7 @@ def test_desiste_depois_das_tentativas(sim):
 
 
 def test_erros_acionaveis_do_ollama(sim):
-    sim.respostas = [(404, {"error": "model 'ibm/granite4:micro' not found"})]
+    sim.respostas = [(404, {"error": "model 'ibm/granite4:tiny-h' not found"})]
     with pytest.raises(ia.ErroIA, match="ollama pull"):
         ia.criar_cenario("x", _config(sim))
     with pytest.raises(ia.ErroIA, match="Não consegui falar com o Ollama"):
@@ -198,7 +198,7 @@ def test_config_do_ambiente(monkeypatch):
     monkeypatch.delenv("MASSA_BR_IA_MODELO")
     monkeypatch.delenv("MASSA_BR_IA_URL")
     ollama = ia.config_do_ambiente(provedor="ollama")
-    assert (ollama.modelo, ollama.url) == ("ibm/granite4:micro", "http://localhost:11434")
+    assert (ollama.modelo, ollama.url) == ("ibm/granite4:tiny-h", "http://localhost:11434")
     with pytest.raises(ia.ErroIA, match="Provedor desconhecido"):
         ia.ConfigIA(provedor="xyz")
 

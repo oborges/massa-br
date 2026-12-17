@@ -575,7 +575,7 @@ async function verificarIA() {
 function ajudaIA(msg) {
   return `<div class="aviso"><b>A IA é opcional.</b> ${esc(msg || "")}<br>
     <b>Local e gratuito (Ollama):</b> instale em <a href="https://ollama.com" target="_blank">ollama.com</a>, rode
-    <code>ollama pull ibm/granite4:micro</code> e reinicie o Studio.<br>
+    <code>ollama pull ibm/granite4:tiny-h</code> e inicie o Studio com <code>MASSA_BR_IA_PROVEDOR=ollama</code>.<br>
     <b>API:</b> antes de iniciar o Studio, defina <code>MASSA_BR_IA_PROVEDOR=anthropic</code> e <code>ANTHROPIC_API_KEY</code>,
     ou <code>MASSA_BR_IA_PROVEDOR=openai</code>, <code>MASSA_BR_IA_URL</code>, <code>MASSA_BR_IA_MODELO</code> e <code>OPENAI_API_KEY</code>.
     Detalhes em <code>docs/ia.md</code>.</div>`;

@@ -9,7 +9,7 @@ Usa dois conjuntos de casos:
 
 Exemplos:
 
-    python scripts/avaliar_ia.py                                    # Ollama + ibm/granite4:micro
+    python scripts/avaliar_ia.py                                    # Ollama + ibm/granite4:tiny-h
     python scripts/avaliar_ia.py --sem-modelo                       # só as regras (linha de base)
     python scripts/avaliar_ia.py --modelo ibm/granite4:1b
     python scripts/avaliar_ia.py --provedor anthropic

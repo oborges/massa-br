@@ -144,7 +144,7 @@ configuração, funciona só com regras. Para usar um modelo, configure antes de
 ```bash
 # local e gratuito
 ollama pull ibm/granite4:tiny-h
-MASSA_BR_IA_PROVEDOR=ollama MASSA_BR_IA_MODELO=ibm/granite4:tiny-h ./studio/iniciar.sh
+MASSA_BR_IA_PROVEDOR=ollama ./studio/iniciar.sh     # usa o modelo padrão, ibm/granite4:tiny-h
 
 # ou uma API
 MASSA_BR_IA_PROVEDOR=anthropic ANTHROPIC_API_KEY=... ./studio/iniciar.sh

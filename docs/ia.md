@@ -69,7 +69,7 @@ Tudo por variáveis de ambiente (ou pelas opções `--provedor`, `--modelo` e `-
 | Variável | Para quê | Padrão |
 |---|---|---|
 | `MASSA_BR_IA_PROVEDOR` | `regras` (sem IA), `ollama`, `anthropic` ou `openai` | `regras` |
-| `MASSA_BR_IA_MODELO` | nome do modelo | `ibm/granite4:micro` (Ollama), `claude-haiku-5-5` (Anthropic) |
+| `MASSA_BR_IA_MODELO` | nome do modelo | `ibm/granite4:tiny-h` (Ollama), `claude-haiku-5-5` (Anthropic) |
 | `MASSA_BR_IA_URL` | endereço da API | `http://localhost:11434` (Ollama), `https://api.anthropic.com`, `https://api.openai.com/v1` |
 | `MASSA_BR_IA_CHAVE` | chave de API (tem prioridade) | `ANTHROPIC_API_KEY` ou `OPENAI_API_KEY` |
 | `MASSA_BR_IA_TIMEOUT` | tempo máximo por chamada, em segundos | `180` |
@@ -84,16 +84,15 @@ Nada sai da sua máquina.
 # 1. Instale o Ollama: https://ollama.com (Windows, macOS e Linux)
 # 2. Baixe um modelo
 ollama pull ibm/granite4:tiny-h
-# 3. Use
+# 3. Use (tiny-h é o modelo padrão do provedor ollama)
 export MASSA_BR_IA_PROVEDOR=ollama
-export MASSA_BR_IA_MODELO=ibm/granite4:tiny-h
 massa-br criar "cliente PF de 17 anos tentando abrir conta, deve ser recusado"
 ```
 
 | Modelo | Tamanho | Resultado medido |
 |---|---|---|
-| `ibm/granite4:tiny-h` | 7B no total, 1B ativo (MoE) · 4,2 GB | **Recomendado.** ~93% dos campos; quase não inventa decisões |
-| `ibm/granite4:micro` | 3B · 2,1 GB | Padrão do provedor `ollama`. ~89%: acerta paráfrases, mas às vezes inventa decisões |
+| `ibm/granite4:tiny-h` | 7B no total, 1B ativo (MoE) · 4,2 GB | **Padrão.** ~93% dos campos; quase não inventa decisões |
+| `ibm/granite4:micro` | 3B · 2,1 GB | Opção mais leve (`MASSA_BR_IA_MODELO=ibm/granite4:micro`). ~89%: acerta paráfrases, mas às vezes inventa decisões |
 | qualquer outro do Ollama | | `MASSA_BR_IA_MODELO=qwen3:4b`, por exemplo; meça com o script de avaliação |
 
 A família Granite 4 é da IBM, tem licença Apache 2.0 e foi treinada com foco em seguir
@@ -139,7 +138,7 @@ from massa_br import ia
 
 resultado = ia.criar_cenario(
     "MEI com CNPJ alfanumérico e empréstimo em atraso pedindo novo crédito",
-    ia.ConfigIA(provedor="ollama", modelo="ibm/granite4:micro"),
+    ia.ConfigIA(provedor="ollama"),  # modelo padrão: ibm/granite4:tiny-h
 )
 print(resultado.yaml)  # cenário pronto para salvar
 print(resultado.avisos)  # campos ignorados, se houver

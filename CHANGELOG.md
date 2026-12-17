@@ -8,7 +8,7 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 ### Adicionado
 - **Cenários em linguagem natural:** `massa-br criar "descrição"` e campo "Descrever em
   português" no Studio. Sem configuração, usa só regras (offline, sem dependências). IA
-  opcional com Ollama (recomendado `ibm/granite4:tiny-h`), Anthropic e APIs compatíveis com
+  opcional com Ollama (padrão `ibm/granite4:tiny-h`), Anthropic e APIs compatíveis com
   OpenAI, sem dependências extras. O modelo preenche um schema; o massa-br combina com as
   regras, valida e pede correção quando necessário.
 - Geração híbrida: regras extraem fatos literais da descrição, o modelo preenche um schema
