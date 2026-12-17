@@ -6,10 +6,11 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 ## [Não lançado]
 
 ### Adicionado
-- **Cenários em linguagem natural (opcional):** `massa-br criar "descrição"` e campo
-  "Descrever em português" no Studio. Provedores Ollama (local, padrão `ibm/granite4:micro`),
-  Anthropic e APIs compatíveis com OpenAI, sem dependências extras. O modelo preenche um plano
-  restrito por schema; o massa-br converte, valida e pede correção quando necessário.
+- **Cenários em linguagem natural:** `massa-br criar "descrição"` e campo "Descrever em
+  português" no Studio. Sem configuração, usa só regras (offline, sem dependências). IA
+  opcional com Ollama (recomendado `ibm/granite4:tiny-h`), Anthropic e APIs compatíveis com
+  OpenAI, sem dependências extras. O modelo preenche um schema; o massa-br combina com as
+  regras, valida e pede correção quando necessário.
 - Geração híbrida: regras extraem fatos literais da descrição, o modelo preenche um schema
   por tipo de cliente com todos os campos obrigatórios, e a decisão segue o texto ou as
   convenções do catálogo.

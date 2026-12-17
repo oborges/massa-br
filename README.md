@@ -80,7 +80,7 @@ massa-br cnpj --numerico --filial                # numérico, de filial
 massa-br cpf --invalido                          # CPF com DV errado (teste negativo)
 massa-br checar 12.ABC.345/01DE-35 529.982.247-25
 
-# opcional: descreva em português e um modelo de IA cria o cenário
+# descreva em português e o massa-br cria o cenário (sem IA; com IA opcional, fica melhor)
 massa-br criar "3 empresas com CNPJ alfanumérico em situação inapta, recusadas" -o inapta.yaml
 ```
 
@@ -164,7 +164,7 @@ No VS Code, com a extensão YAML da Red Hat, coloque na primeira linha do cenár
 
 </details>
 
-## Cenários em linguagem natural (IA opcional)
+## Cenários em linguagem natural
 
 Em vez de escrever o YAML, descreva a situação em português:
 
@@ -172,15 +172,13 @@ Em vez de escrever o YAML, descreva a situação em português:
 massa-br criar "MEI com CNPJ alfanumérico e empréstimo em atraso pedindo novo crédito" -o mei-atraso.yaml
 ```
 
-Um modelo de linguagem preenche um plano simples e o massa-br converte e valida o cenário.
-**O modelo escreve só a especificação, nunca os dados.** Funciona com:
+**Funciona sem IA:** regras leem os fatos da descrição, na hora e offline (cerca de 84% dos
+campos certos nos testes). **Com IA opcional, fica melhor:** com o modelo local
+`ibm/granite4:tiny-h` (Ollama, gratuito), cerca de 93%. Também funciona com a API da
+Anthropic ou qualquer API compatível com OpenAI. Em qualquer caso, **o modelo escreve só a
+especificação, nunca os dados.**
 
-- **Ollama, local e gratuito** (padrão): o modelo é `ibm/granite4:micro`, com cerca de 2 GB, e nada sai da sua máquina;
-- **API da Anthropic**;
-- **qualquer API compatível com OpenAI**, como OpenAI, Azure, vLLM, LM Studio e OpenRouter.
-
-É **totalmente opcional**: não adiciona dependências, e sem configuração todo o resto funciona
-igual. Configuração, modelos recomendados e avaliação: **[docs/ia.md](docs/ia.md)**.
+A IA não adiciona dependências. Configuração, modelos e medições: **[docs/ia.md](docs/ia.md)**.
 
 ## Formatos de saída
 
@@ -257,7 +255,7 @@ alfanuméricos gerados recebem data de abertura a partir de 01/07/2026.
 
 ## Roadmap
 
-- [x] **Cenário em linguagem natural** (opcional): Ollama local, Anthropic ou API compatível com OpenAI
+- [x] **Cenário em linguagem natural**: regras por padrão; IA opcional com Ollama local, Anthropic ou API compatível com OpenAI
 - [ ] **Mascaramento LGPD** de extrações de produção, preservando formato, DV e consistência
   entre tabelas
 - [ ] Provider para o Faker (`fake.cnpj_alfanumerico()`)

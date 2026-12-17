@@ -177,14 +177,14 @@ def test_erros_acionaveis_do_ollama(sim):
     with pytest.raises(ia.ErroIA, match="ollama pull"):
         ia.criar_cenario("x", _config(sim))
     with pytest.raises(ia.ErroIA, match="Não consegui falar com o Ollama"):
-        ia.criar_cenario("x", ia.ConfigIA(url="http://127.0.0.1:9"))
+        ia.criar_cenario("x", ia.ConfigIA(provedor="ollama", url="http://127.0.0.1:9"))
 
 
 def test_status(sim):
     assert ia.status(_config(sim))["disponivel"] is True
     sim.modelos = ["llama3.2:3b"]
     assert "ollama pull" in ia.status(_config(sim))["mensagem"]
-    assert ia.status(ia.ConfigIA(url="http://127.0.0.1:9"))["disponivel"] is False
+    assert ia.status(ia.ConfigIA(provedor="ollama", url="http://127.0.0.1:9"))["disponivel"] is False
 
 
 def test_config_do_ambiente(monkeypatch):
@@ -230,6 +230,7 @@ def test_plano_tolera_confusoes_de_modelo_pequeno():
 
 
 def test_cli_criar(sim, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("MASSA_BR_IA_PROVEDOR", "ollama")
     monkeypatch.setenv("MASSA_BR_IA_URL", sim.url)
     sim.respostas = [PLANO_OK]
     saida = tmp_path / "c.yaml"
@@ -259,6 +260,7 @@ def test_studio_rotas_de_ia(sim, monkeypatch):
 
     from studio.app import app
 
+    monkeypatch.setenv("MASSA_BR_IA_PROVEDOR", "ollama")
     monkeypatch.setenv("MASSA_BR_IA_URL", sim.url)
     cliente = TestClient(app)
     assert cliente.get("/api/ia/status").json()["disponivel"] is True
@@ -391,3 +393,18 @@ def test_fato_do_modelo_coerente_com_a_decisao_e_mantido():
     resposta = {"cpf_com_digito_errado": True, "decisao_esperada": "ERRO_VALIDACAO"}
     p = ia.combinar({"tipo_cliente": "PF"}, ia.resposta_para_plano(resposta, "PF"))
     assert p["cpf_valido"] is False and p["decisao_esperada"] == "ERRO_VALIDACAO"
+
+
+def test_sem_configuracao_usa_so_regras_e_funciona_offline(monkeypatch, tmp_path, capsys):
+    monkeypatch.delenv("MASSA_BR_IA_PROVEDOR", raising=False)
+    config = ia.config_do_ambiente()
+    assert config.provedor == "regras" and not config.usa_modelo
+    assert ia.status(config)["disponivel"] is True
+    r = ia.criar_cenario("3 empresas com CNPJ alfanumérico em situação inapta", config)
+    assert r.tentativas == 0 and r.resposta_modelo is None
+    assert r.spec["cliente"]["situacao_cadastral"] == "INAPTA"
+    saida = tmp_path / "r.yaml"
+    assert main(["criar", "MEI com CNPJ alfanumérico", "-o", str(saida)]) == 0
+    assert saida.read_text(encoding="utf-8").startswith("# Gerado por regras do massa-br")
+    assert main(["criar", "--status"]) == 0
+    assert "regras (sem IA)" in capsys.readouterr().out

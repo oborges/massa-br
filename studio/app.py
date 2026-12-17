@@ -305,8 +305,9 @@ def ia_criar(p: PedidoIA) -> dict:
         r = ia.criar_cenario(p.descricao, ia.config_do_ambiente(modelo=p.modelo))
     except ia.ErroIA as exc:
         raise HTTPException(422, str(exc)) from exc
+    origem = "regras do massa-br" if r.tentativas == 0 else "IA"
     return {
-        "yaml": "# Gerado por IA a partir da descrição. Revise antes de versionar.\n" + r.yaml,
+        "yaml": f"# Gerado por {origem} a partir da descrição. Revise antes de versionar.\n" + r.yaml,
         "avisos": r.avisos,
         "tentativas": r.tentativas,
         "segundos": r.segundos,

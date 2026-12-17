@@ -1,17 +1,26 @@
 # Cenários em linguagem natural (IA opcional)
 
-Descreva o cenário em português e um modelo de linguagem cria o YAML para você:
+Descreva o cenário em português e o massa-br cria o YAML para você:
 
 ```console
 $ massa-br criar "3 empresas com CNPJ alfanumérico em situação inapta; a abertura deve ser recusada" -o inapta.yaml
-• Gerando com ollama · ibm/granite4:micro · http://localhost:11434…
-• Cenário válido em 4.2s (1 tentativa(s)). Revise antes de usar.
-gravado inapta.yaml
 ```
 
-> **É opcional.** Nada aqui é necessário para usar o massa-br. Não há dependências extras: as
-> chamadas usam só a biblioteca padrão do Python e acontecem apenas quando você roda
-> `massa-br criar` ou usa o campo "Descrever em português" no Studio.
+**Funciona sem IA.** Sem configuração nenhuma, regras leem os fatos da descrição; é
+instantâneo, offline e sem dependências. Com um modelo configurado (local com Ollama, ou por
+API), paráfrases que as regras não preveem passam a ser entendidas:
+
+| | Campos corretos* | Tempo por cenário | O que precisa |
+|---|---|---|---|
+| Só regras (padrão) | ~84% | instantâneo | nada |
+| Regras + `ibm/granite4:micro` | ~89% | ~3 s | Ollama + 2,1 GB |
+| **Regras + `ibm/granite4:tiny-h`** | **~93%** | ~3,6 s | Ollama + 4,2 GB |
+
+\*Média nos 32 casos de validação, medida num MacBook com Apple Silicon. Detalhes em
+[Avaliando um modelo](#avaliando-um-modelo).
+
+> A IA é **opcional**: não há dependências extras, as chamadas usam só a biblioteca padrão do
+> Python e só acontecem quando um provedor está configurado.
 
 ## Como funciona
 
@@ -59,7 +68,7 @@ Tudo por variáveis de ambiente (ou pelas opções `--provedor`, `--modelo` e `-
 
 | Variável | Para quê | Padrão |
 |---|---|---|
-| `MASSA_BR_IA_PROVEDOR` | `ollama`, `anthropic` ou `openai` | `ollama` |
+| `MASSA_BR_IA_PROVEDOR` | `regras` (sem IA), `ollama`, `anthropic` ou `openai` | `regras` |
 | `MASSA_BR_IA_MODELO` | nome do modelo | `ibm/granite4:micro` (Ollama), `claude-haiku-5-5` (Anthropic) |
 | `MASSA_BR_IA_URL` | endereço da API | `http://localhost:11434` (Ollama), `https://api.anthropic.com`, `https://api.openai.com/v1` |
 | `MASSA_BR_IA_CHAVE` | chave de API (tem prioridade) | `ANTHROPIC_API_KEY` ou `OPENAI_API_KEY` |
@@ -67,24 +76,25 @@ Tudo por variáveis de ambiente (ou pelas opções `--provedor`, `--modelo` e `-
 
 Confira a configuração sem gastar nada: `massa-br criar --status`.
 
-### Local, com Ollama (padrão, gratuito)
+### Local, com Ollama (gratuito)
 
 Nada sai da sua máquina.
 
 ```bash
 # 1. Instale o Ollama: https://ollama.com (Windows, macOS e Linux)
-# 2. Baixe o modelo
-ollama pull ibm/granite4:micro
+# 2. Baixe um modelo
+ollama pull ibm/granite4:tiny-h
 # 3. Use
+export MASSA_BR_IA_PROVEDOR=ollama
+export MASSA_BR_IA_MODELO=ibm/granite4:tiny-h
 massa-br criar "cliente PF de 17 anos tentando abrir conta, deve ser recusado"
 ```
 
-| Modelo | Tamanho | Quando usar |
+| Modelo | Tamanho | Resultado medido |
 |---|---|---|
-| `ibm/granite4:micro` | 3B · cerca de 2 GB (Q4_K_M) | **Padrão.** Bom equilíbrio para notebooks comuns, mesmo sem GPU |
-| `ibm/granite4:1b` | 1B | Máquinas modestas; espere mais tentativas de correção |
-| `ibm/granite4:tiny-h` | 7B total, 1B ativo (MoE) | Se tiver memória sobrando e quiser mais qualidade |
-| qualquer outro do Ollama | | `MASSA_BR_IA_MODELO=qwen3:4b`, por exemplo |
+| `ibm/granite4:tiny-h` | 7B no total, 1B ativo (MoE) · 4,2 GB | **Recomendado.** ~93% dos campos; quase não inventa decisões |
+| `ibm/granite4:micro` | 3B · 2,1 GB | Padrão do provedor `ollama`. ~89%: acerta paráfrases, mas às vezes inventa decisões |
+| qualquer outro do Ollama | | `MASSA_BR_IA_MODELO=qwen3:4b`, por exemplo; meça com o script de avaliação |
 
 A família Granite 4 é da IBM, tem licença Apache 2.0 e foi treinada com foco em seguir
 instruções e chamar ferramentas, o que combina com a tarefa de preencher um plano estruturado.
@@ -162,10 +172,16 @@ A pergunta que importa é **quanto o modelo acrescenta às regras no conjunto de
 | 17/12/2026 | híbrida | validação v1 (16) | 82% | **92%** · mediana 3,0 s |
 | 17/12/2026 | híbrida + tipo pelo modelo + fatos só do modelo | validação v2 (16) | 85% | 85% · mediana 3,1 s |
 
-**Leitura:** com um modelo de 3B, o ganho sobre as regras é pequeno (somando v1 e v2, cerca de
-84% só com regras e 89% com o modelo, numa amostra em que 1 caso vale cerca de 4 pontos). O
-modelo acerta paráfrases que as regras não cobrem ("o DV não confere"), mas também inventa
-decisões ("aposentados com CPF regular" → RECUSADO) e fatos. Modelos maiores ainda não foram medidos.
+| Data | Modelo | Validação v2 | Validação v1 (histórico) |
+|---|---|---|---|
+| 17/12/2026 | `ibm/granite4:tiny-h` | **91%** (12/16 perfeitos) · 3,6 s | 95% (14/16) |
+
+**Leitura:** com o `granite4:micro` (3B), o ganho sobre as regras é pequeno (somando v1 e v2,
+cerca de 84% só com regras e 89% com o modelo, numa amostra em que 1 caso vale cerca de 4
+pontos): ele acerta paráfrases que as regras não cobrem ("o DV não confere"), mas também
+inventa decisões ("aposentados com CPF regular" → RECUSADO). O `granite4:tiny-h` chega a
+cerca de 93% e parou de inventar essas decisões; seus erros restantes vêm da escolha entre
+pessoa e empresa quando o texto não deixa claro ("político (PEP)" virou PJ).
 
 A validação v1 revelou dois problemas de arquitetura (tipo de cliente sem chance de correção
 e fato inventado pelo modelo virando decisão). Depois da correção ela deixou de ser neutra, e

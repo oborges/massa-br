@@ -10,7 +10,9 @@ Nada aqui é necessário para usar o massa-br. Este módulo usa apenas a bibliot
 
 Provedores (variável ``MASSA_BR_IA_PROVEDOR``):
 
-- ``ollama`` (padrão): local, gratuito, nada sai da máquina. Modelo padrão ``ibm/granite4:micro``.
+- ``regras`` (padrão): sem modelo nenhum. Regras extraem os fatos literais da descrição; é
+  instantâneo e funciona offline.
+- ``ollama``: local, gratuito, nada sai da máquina. Modelo padrão ``ibm/granite4:micro``.
 - ``anthropic``: API da Anthropic (``ANTHROPIC_API_KEY``).
 - ``openai``: qualquer API compatível com OpenAI (OpenAI, Azure, vLLM, LM Studio, OpenRouter...),
   com ``MASSA_BR_IA_URL`` e ``MASSA_BR_IA_MODELO``.
@@ -52,8 +54,9 @@ __all__ = [
     "status",
 ]
 
-PROVEDORES = ("ollama", "anthropic", "openai")
+PROVEDORES = ("regras", "ollama", "anthropic", "openai")
 PADROES = {
+    "regras": {"modelo": "", "url": ""},
     "ollama": {"modelo": "ibm/granite4:micro", "url": "http://localhost:11434"},
     "anthropic": {"modelo": "claude-haiku-5-5", "url": "https://api.anthropic.com"},
     "openai": {"modelo": "", "url": "https://api.openai.com/v1"},
@@ -134,9 +137,12 @@ _CAMPOS_PJ = {
 }  # fmt: skip
 
 
-def _slug(texto: str) -> str:
+def _slug(texto: str, limite: int = 60) -> str:
     texto = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
-    return re.sub(r"-{2,}", "-", re.sub(r"[^a-z0-9]+", "-", texto.lower())).strip("-")[:60] or "cenario"
+    slug = re.sub(r"-{2,}", "-", re.sub(r"[^a-z0-9]+", "-", texto.lower())).strip("-")
+    if len(slug) > limite:
+        slug = slug[:limite].rsplit("-", 1)[0]  # corta em fronteira de palavra
+    return slug or "cenario"
 
 
 def _faixa(minimo: Any, maximo: Any, *, inteiro: bool) -> Any:
@@ -256,7 +262,7 @@ def plano_para_spec(plano: dict, descricao: str = "") -> tuple[dict, list[str]]:
     tags = [_slug(t) for t in plano.get("tags") or [] if _slug(t)]
     decisao = plano.get("decisao_esperada")
     natureza = {"APROVADO": "sucesso", "ERRO_VALIDACAO": "validacao-entrada"}.get(decisao, "excecao")
-    for automatica in (tipo.lower(), natureza, "gerado-por-ia"):
+    for automatica in (tipo.lower(), natureza, "gerado-por-descricao"):
         if automatica not in tags:
             tags.append(automatica)
     if (
@@ -700,7 +706,8 @@ def combinar(pistas: dict, modelo: dict | None, descricao: str = "") -> dict:
     if motivo and decisao != "APROVADO":
         p["motivo_esperado"] = motivo
     if not p.get("nome"):
-        p["nome"] = descricao.strip().rstrip(".")[:90] or "Cenário gerado"
+        primeira = re.split(r"[;:]|, (?:a |o |deve|que deve)", descricao.strip())[0].strip().rstrip(".")
+        p["nome"] = (primeira[:1].upper() + primeira[1:])[:90] if primeira else "Cenário gerado"
     p["id"] = _slug(p["nome"])
     p.setdefault("quantidade", 1)
     if avisos:
@@ -797,7 +804,7 @@ def _mensagens(descricao: str, tipo: str) -> list[dict]:
 
 @dataclass
 class ConfigIA:
-    provedor: str = "ollama"
+    provedor: str = "regras"
     modelo: str = ""
     url: str = ""
     chave: str = field(default="", repr=False)
@@ -806,7 +813,7 @@ class ConfigIA:
     temperatura: float = 0.0
 
     def __post_init__(self) -> None:
-        self.provedor = (self.provedor or "ollama").lower()
+        self.provedor = (self.provedor or "regras").lower()
         if self.provedor not in PROVEDORES:
             raise ErroIA(f"Provedor desconhecido: {self.provedor!r}. Use um de: {', '.join(PROVEDORES)}.")
         padrao = PADROES[self.provedor]
@@ -814,13 +821,19 @@ class ConfigIA:
         self.url = (self.url or padrao["url"]).rstrip("/")
 
     def descricao(self) -> str:
+        if self.provedor == "regras":
+            return "regras (sem IA)"
         return f"{self.provedor} · {self.modelo or '(modelo não definido)'} · {self.url}"
+
+    @property
+    def usa_modelo(self) -> bool:
+        return self.provedor != "regras"
 
 
 def config_do_ambiente(**sobrescritas: Any) -> ConfigIA:
     """Monta a configuração a partir das variáveis ``MASSA_BR_IA_*`` (argumentos têm prioridade)."""
     env = os.environ
-    provedor = sobrescritas.get("provedor") or env.get("MASSA_BR_IA_PROVEDOR", "ollama")
+    provedor = sobrescritas.get("provedor") or env.get("MASSA_BR_IA_PROVEDOR", "regras")
     chave_padrao = {"anthropic": env.get("ANTHROPIC_API_KEY", ""), "openai": env.get("OPENAI_API_KEY", "")}
     valores = {
         "provedor": provedor,
@@ -1004,20 +1017,23 @@ def criar_cenario(descricao: str, config: ConfigIA | None = None, *, usar_modelo
     inicio = time.perf_counter()
     if usar_modelo:
         config = config or config_do_ambiente()
-        if not certeza:
-            # nenhuma palavra deixa claro se é pessoa ou empresa: pergunta ao modelo (chamada curta)
-            try:
-                mensagens_tipo = [{"role": "user", "content": descricao.strip()}]
-                tipo = _chamar(config, mensagens_tipo, _SCHEMA_TIPO, _SISTEMA_TIPO).get("tipo_cliente", tipo)
-            except _RespostaInvalida:
-                pass
-            tipo = tipo if tipo in ("PF", "PJ") else "PF"
+        usar_modelo = config.usa_modelo
+    if usar_modelo and not certeza:
+        # nenhuma palavra deixa claro se é pessoa ou empresa: pergunta ao modelo (chamada curta)
+        try:
+            mensagens_tipo = [{"role": "user", "content": descricao.strip()}]
+            tipo = _chamar(config, mensagens_tipo, _SCHEMA_TIPO, _SISTEMA_TIPO).get("tipo_cliente", tipo)
+        except _RespostaInvalida:
+            pass
+        tipo = tipo if tipo in ("PF", "PJ") else "PF"
     pistas = extrair_pistas(descricao, tipo)
 
     if not usar_modelo:
         plano = combinar(pistas, None, descricao)
         texto, spec, avisos = _montar_resultado(plano, descricao)
-        return ResultadoIA(texto, spec, plano, 0, round(time.perf_counter() - inicio, 3), avisos, "só regras", pistas)
+        return ResultadoIA(
+            texto, spec, plano, 0, round(time.perf_counter() - inicio, 3), avisos, "regras (sem IA)", pistas
+        )
 
     schema = schema_resposta(tipo)
     mensagens = _mensagens(descricao, tipo)
@@ -1062,6 +1078,12 @@ def status(config: ConfigIA | None = None) -> dict:
     except ErroIA as exc:
         return {"disponivel": False, "mensagem": str(exc)}
     base = {"provedor": config.provedor, "modelo": config.modelo, "url": config.url}
+    if config.provedor == "regras":
+        return {
+            **base,
+            "disponivel": True,
+            "mensagem": "Sem IA: cenários criados só com regras. Para usar um modelo, veja docs/ia.md.",
+        }
     if config.provedor == "ollama":
         try:
             with urllib.request.urlopen(f"{config.url}/api/tags", timeout=3) as resp:

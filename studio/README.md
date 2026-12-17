@@ -127,7 +127,7 @@ O roteiro está dentro do app (primeira aba). Um resumo do que cada caso ensina:
 | 6 | O bug de borda que a produção esconde | Testar uma API | Casos de borda (18 anos recém-feitos) precisam ser fabricados; cópia de produção quase nunca os tem |
 | 7 | Seu cenário revela uma regra que falta | Editor de cenários | Teste que falha pode ser um requisito que ninguém implementou, não um bug de código |
 | 8 | Levar a massa para um banco de dados | Gerar massa | Exportar SQL e consultar `casos_teste`, `clientes`, `socios`… no SQLite ou PostgreSQL |
-| 9 | Descreva o cenário em português (opcional) | Editor de cenários | Um modelo local (Ollama) ou uma API cria o cenário; você revisa e testa |
+| 9 | Descreva o cenário em português | Editor de cenários | Regras (sem IA) ou um modelo opcional criam o cenário; você revisa e testa |
 
 Para o caso 8, depois de baixar o `massa.sql`:
 
@@ -136,15 +136,15 @@ sqlite3 massa.db < massa.sql
 sqlite3 massa.db "select cenario, decisao_esperada, count(*) from casos_teste group by 1, 2"
 ```
 
-## Cenários em linguagem natural (opcional)
+## Cenários em linguagem natural
 
-O campo **Descrever em português**, no Editor, usa um modelo de linguagem para criar o
-cenário. Configure antes de iniciar o Studio; sem configuração, o campo explica como ativar.
+O campo **Descrever em português**, no Editor, cria o cenário a partir de uma descrição. Sem
+configuração, funciona só com regras. Para usar um modelo, configure antes de iniciar o Studio:
 
 ```bash
 # local e gratuito
-ollama pull ibm/granite4:micro
-./studio/iniciar.sh
+ollama pull ibm/granite4:tiny-h
+MASSA_BR_IA_PROVEDOR=ollama MASSA_BR_IA_MODELO=ibm/granite4:tiny-h ./studio/iniciar.sh
 
 # ou uma API
 MASSA_BR_IA_PROVEDOR=anthropic ANTHROPIC_API_KEY=... ./studio/iniciar.sh
