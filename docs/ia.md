@@ -160,7 +160,12 @@ A pergunta que importa é **quanto o modelo acrescenta às regras no conjunto de
 |---|---|---|---|---|
 | 17/12/2026 | 1ª, só modelo | desenvolvimento | — | 56% (modelo sozinho) |
 | 17/12/2026 | híbrida | validação v1 (16) | 82% | **92%** · mediana 3,0 s |
-| 17/12/2026 | híbrida + tipo pelo modelo + fatos só do modelo | validação v2 (16) | 85% | *a medir* |
+| 17/12/2026 | híbrida + tipo pelo modelo + fatos só do modelo | validação v2 (16) | 85% | 85% · mediana 3,1 s |
+
+**Leitura:** com um modelo de 3B, o ganho sobre as regras é pequeno (somando v1 e v2, cerca de
+84% só com regras e 89% com o modelo, numa amostra em que 1 caso vale cerca de 4 pontos). O
+modelo acerta paráfrases que as regras não cobrem ("o DV não confere"), mas também inventa
+decisões ("aposentados com CPF regular" → RECUSADO) e fatos. Modelos maiores ainda não foram medidos.
 
 A validação v1 revelou dois problemas de arquitetura (tipo de cliente sem chance de correção
 e fato inventado pelo modelo virando decisão). Depois da correção ela deixou de ser neutra, e
